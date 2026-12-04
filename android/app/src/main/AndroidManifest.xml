@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- nitro-nfc: read and write NFC tags. NFC is optional, so devices without it can still install the app. -->
+  <uses-permission android:name="android.permission.NFC" />
+  <uses-feature android:name="android.hardware.nfc" android:required="false" />
+  <application android:label="@string/app_name" android:theme="@style/NitroUITheme">
+    <activity android:name=".MainActivity" android:enableOnBackInvokedCallback="true" android:exported="true" android:launchMode="singleTask">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- nitro-nfc: tags whose first record is this URI launch the app, or reach it while it runs
+           without a reader session (Nfc.getLaunchMessage / Nfc.addOnBackgroundNdefListener).
+           Replace the host with a domain you own before shipping, so iOS universal links can match too. -->
+      <intent-filter>
+        <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="https" android:host="nitronfc.example" android:pathPrefix="/nfc" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

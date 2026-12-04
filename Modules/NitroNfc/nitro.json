@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["nitronfc"],
+  "apple": {
+    "moduleName": "NitroNfc"
+  },
+  "android": {
+    "namespace": ["nitronfc"],
+    "cxxLibName": "NitroNfc"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

@@ -1,0 +1,66 @@
+package com.margelo.nitro.nitronfc
+
+import android.content.Intent
+import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.callAndForget
+
+/**
+ * Holds the tag that launched the app and delivers NFC intents that reach the running app while no
+ * reader session is active. Tags from intents belong to no session, so their I/O works until they
+ * leave the field. Runs on the main thread.
+ */
+internal object BackgroundNdefDispatcher {
+  private val listeners = ListenerSet<Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>>()
+  private var launchEvent: PlatformNdefEvent? = null
+  private var launchTag: HybridNfcTag? = null
+  private var pendingEvent: PlatformNdefEvent? = null
+
+  /** Called before JavaScript starts, so it only keeps the Android objects. */
+  fun handleLaunchIntent(intent: Intent?) {
+    val event = PlatformNdefEvent.fromIntent(intent) ?: return
+    launchEvent = event
+    launchTag = null
+  }
+
+  fun handleNewIntent(intent: Intent) {
+    val event = PlatformNdefEvent.fromIntent(intent) ?: return
+    if (event.message == null) return
+    if (listeners.isEmpty) {
+      pendingEvent = event
+      return
+    }
+    for (listener in listeners.snapshot) emit(listener, event)
+  }
+
+  fun getLaunchMessage(): NdefMessage? {
+    return launchEvent?.message?.toNitro()
+  }
+
+  fun getLaunchTag(): HybridNfcTag? {
+    val cached = launchTag
+    if (cached != null) return cached
+    val tag = launchEvent?.tag ?: return null
+    val hybridTag = HybridNfcTag(tag) { true }
+    launchTag = hybridTag
+    return hybridTag
+  }
+
+  fun clearLaunch() {
+    launchEvent = null
+    launchTag = null
+  }
+
+  /** Adds a listener and hands it the newest event that arrived while there was none. */
+  fun addListener(listener: Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>): ListenerSubscription {
+    val subscription = listeners.add(listener)
+    val pending = pendingEvent
+    pendingEvent = null
+    if (pending != null) emit(listener, pending)
+    return subscription
+  }
+
+  private fun emit(listener: Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>, event: PlatformNdefEvent) {
+    val message = event.message ?: return
+    listener.callAndForget(message.toNitro(), event.tag?.let { HybridNfcTag(it) { true } })
+  }
+}

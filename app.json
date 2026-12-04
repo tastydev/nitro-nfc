@@ -1,0 +1,7 @@
+{
+  "name": "NitroNfcExample",
+  "modules": [
+    "Modules/*",
+    "node_modules/nitro-ui-glass"
+  ]
+}

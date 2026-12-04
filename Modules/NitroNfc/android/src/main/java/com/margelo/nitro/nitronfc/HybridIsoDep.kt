@@ -1,0 +1,53 @@
+package com.margelo.nitro.nitronfc
+
+import android.nfc.tech.IsoDep
+import androidx.annotation.Keep
+import com.facebook.proguard.annotations.DoNotStrip
+import com.margelo.nitro.core.ArrayBuffer
+import com.margelo.nitro.core.Promise
+
+/** ISO-DEP access through Android's `IsoDep`. */
+@Keep
+@DoNotStrip
+class HybridIsoDep internal constructor(platform: IsoDep, connection: TagConnection) : HybridIsoDepSpec() {
+  private val io = TechnologyIo(platform, NfcTechnology.ISODEP, connection, TimeoutTechnology({ platform.timeout }, { platform.timeout = it }))
+
+  override val technology: NfcTechnology = NfcTechnology.ISODEP
+  override val isConnected: Boolean
+    get() = io.isConnected
+  override val historicalBytes: ArrayBuffer? = platform.historicalBytes?.let { ArrayBuffer.copy(it) }
+  override val hiLayerResponse: ArrayBuffer? = platform.hiLayerResponse?.let { ArrayBuffer.copy(it) }
+  override val initialSelectedAid: String? = null
+  override val isExtendedLengthApduSupported: Boolean by lazy { platform.isExtendedLengthApduSupported }
+  override val maxTransceiveLength: Double by lazy { platform.maxTransceiveLength.toDouble() }
+  override val timeout: Double
+    get() = io.timeoutMs
+
+  override fun connect(): Promise<Unit> = io.connect()
+
+  override fun close(): Promise<Unit> = io.close()
+
+  override fun setTimeout(timeoutMs: Double): Promise<Unit> = io.setTimeout(timeoutMs)
+
+  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
+    return io.transceive(data) { isoDep, frame -> isoDep.transceive(frame) }
+  }
+
+  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands) { isoDep, frame -> isoDep.transceive(frame) }
+  }
+
+  override fun sendApdu(command: ApduCommand): Promise<ApduResponse> {
+    val frame = try {
+      ApduFrame.from(command)
+    } catch (error: NfcException) {
+      return Promise.rejected(error)
+    }
+    if (frame.isExtended && !isExtendedLengthApduSupported) {
+      return Promise.rejected(NfcException(NfcErrorCode.NOT_SUPPORTED, "This device cannot send extended-length APDUs."))
+    }
+    return io.run("sendApdu") { isoDep -> ApduExchange.send(frame) { apdu -> IoTimingRecorder.frame { isoDep.transceive(apdu) } } }
+  }
+
+  companion object : HybridIsoDepSpec.Companion
+}

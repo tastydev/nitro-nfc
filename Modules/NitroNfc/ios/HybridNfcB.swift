@@ -1,0 +1,15 @@
+internal import NitroModules
+
+/// Android only: `NfcTag.getNfcB()` always returns `nil` on iOS, so this is never created.
+final class HybridNfcB: HybridNfcBSpec {
+  var technology: NfcTechnology { return .nfcb }
+  var isConnected: Bool { return false }
+  var maxTransceiveLength: Double { return 0 }
+  var applicationData: ArrayBuffer { return ArrayBuffer.empty() }
+  var protocolInfo: ArrayBuffer { return ArrayBuffer.empty() }
+
+  func connect() throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcB.connect") }
+  func close() throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcB.close") }
+  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> { throw NfcNotImplemented.error("NfcB.transceive") }
+  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> { throw NfcNotImplemented.error("NfcB.transceiveMany") }
+}
