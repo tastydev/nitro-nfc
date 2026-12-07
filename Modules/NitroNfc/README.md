@@ -71,7 +71,7 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
     The options are fixed for the session's lifetime.
   - Tags and handles from a session reject with `session-invalidated` after it stops.
 - **`NfcTag`**
-  - `id`, `technologies`, a cached handle getter per technology, and `ignoreUntilRemoved(debounceMs, onRemoved)` (Android).
+  - `id`, `technologies`, a cached handle getter per technology, and `ignoreUntilRemoved(debounceMs, onRemoved)` (Android). Android ignores one tag at a time, so a call on another tag replaces the earlier one, whose `onRemoved` never runs.
   - For a hex id: `new Uint8Array(tag.id).toHex()`.
 - **Technology handles.** Every handle has `connect()` and `close()`. Connecting one closes the tag's other connected handle. Transceiver handles add `transceive`, `transceiveMany` and `maxTransceiveLength`. Handle-specific members:
 
@@ -152,6 +152,12 @@ Every error message starts with `[nitro-nfc:<code>]`. `getNfcErrorCode(error)` r
 | Pure byte codecs (NDEF, MIFARE value blocks and access bits) | `cpp/` (shared C++ HybridObjects) | Byte-identical on both platforms. No JNI or Swift bridge on synchronous calls. |
 | Radio sessions, tags and protocol loops | `android/` (Kotlin), later `ios/` (Swift) | The OS NFC stacks have no C or C++ API. |
 | Frames needed between commands (APDU chaining, FAST_READ, ISO 15693 and FeliCa framing) | Kotlin and Swift, on the NFC thread | Saves a JavaScript round trip per command. |
+
+## Runtime lifetime on Android
+
+A reload, or a finished Activity, closes the JavaScript runtime without running React cleanups. The Kotlin singletons would otherwise keep that runtime's listeners and its reader session, so the next runtime could not start a session. `ListenerSet`, `ReaderModeController` and `BackgroundNdefDispatcher` register with `RuntimeResources`, which closes them with the runtime: listeners are dropped, and session, launch and background tags release their connections and reject further I/O. `ignoreUntilRemoved` and the I/O timing events check its `generation`, so they never reach a runtime that did not ask for them.
+
+`RuntimeResources` is `internal` in `nitro-ui-core`, not a public SDK API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.4.0 has no public equivalent. After an SDK upgrade, check that it still exists and still closes on reload, and switch to a public runtime-lifecycle hook if NitroUI adds one.
 
 ## iOS phase
 

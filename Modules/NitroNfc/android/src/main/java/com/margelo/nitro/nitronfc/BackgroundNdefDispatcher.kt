@@ -1,19 +1,29 @@
 package com.margelo.nitro.nitronfc
 
 import android.content.Intent
+import android.nfc.Tag
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.RuntimeResources
 import com.margelo.nitro.core.callAndForget
 
 /**
  * Holds the tag that launched the app and delivers NFC intents that reach the running app while no
  * reader session is active. Tags from intents belong to no session, so their I/O works until they
- * leave the field. Runs on the main thread.
+ * leave the field or the runtime that received them closes. Runs on the main thread.
  */
-internal object BackgroundNdefDispatcher {
+internal object BackgroundNdefDispatcher : AutoCloseable {
+  /** Older tags are out of range anyway. */
+  private const val MAX_DELIVERED_TAGS = 8
+
   private val listeners = ListenerSet<Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>>()
   private var launchEvent: PlatformNdefEvent? = null
   private var launchTag: HybridNfcTag? = null
   private var pendingEvent: PlatformNdefEvent? = null
+  // The tags handed to the current runtime, whose connections close() releases.
+  private val deliveredTags = ArrayDeque<HybridNfcTag>()
+  // Read by the tags' owner check on the NFC thread; close() advances it.
+  @Volatile
+  private var runtimeEpoch = 0L
 
   /** Called before JavaScript starts, so it only keeps the Android objects. */
   fun handleLaunchIntent(intent: Intent?) {
@@ -40,7 +50,7 @@ internal object BackgroundNdefDispatcher {
     val cached = launchTag
     if (cached != null) return cached
     val tag = launchEvent?.tag ?: return null
-    val hybridTag = HybridNfcTag(tag) { true }
+    val hybridTag = deliverTag(tag)
     launchTag = hybridTag
     return hybridTag
   }
@@ -61,6 +71,28 @@ internal object BackgroundNdefDispatcher {
 
   private fun emit(listener: Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>, event: PlatformNdefEvent) {
     val message = event.message ?: return
-    listener.callAndForget(message.toNitro(), event.tag?.let { HybridNfcTag(it) { true } })
+    listener.callAndForget(message.toNitro(), event.tag?.let { deliverTag(it) })
+  }
+
+  /** Wraps [tag] for the current runtime. Its I/O rejects once that runtime closes. */
+  private fun deliverTag(tag: Tag): HybridNfcTag {
+    RuntimeResources.register(this)
+    val epoch = runtimeEpoch
+    val hybridTag = HybridNfcTag(tag) { runtimeEpoch == epoch }
+    deliveredTags.addLast(hybridTag)
+    while (deliveredTags.size > MAX_DELIVERED_TAGS) deliveredTags.removeFirst()
+    return hybridTag
+  }
+
+  /**
+   * Ends the tags of the closing runtime: queued I/O rejects and connections are released, so a tag
+   * left in the field can be discovered again. The launch event stays for the next runtime, which
+   * gets a new tag object for it.
+   */
+  override fun close() {
+    runtimeEpoch++
+    launchTag = null
+    for (tag in deliveredTags) tag.releaseConnection()
+    deliveredTags.clear()
   }
 }

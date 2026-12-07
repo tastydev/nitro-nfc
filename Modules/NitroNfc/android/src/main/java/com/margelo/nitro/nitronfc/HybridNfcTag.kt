@@ -19,6 +19,7 @@ import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.RuntimeResources
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
 
@@ -77,7 +78,11 @@ class HybridNfcTag internal constructor(
   override fun ignoreUntilRemoved(debounceMs: Double, onRemoved: Callback<() -> Unit>): Boolean {
     val adapter = context.nfcAdapter ?: return false
     val debounce = NumberArguments.toInt(debounceMs, "debounceMs", 0, Int.MAX_VALUE)
-    val listener = NfcAdapter.OnTagRemovedListener { onRemoved.callAndForget() }
+    // Android holds the listener until the tag leaves, which can be after a reload closed this runtime.
+    val generation = RuntimeResources.generation
+    val listener = NfcAdapter.OnTagRemovedListener {
+      if (RuntimeResources.generation == generation) onRemoved.callAndForget()
+    }
     return adapter.ignore(tag, debounce, listener, Handler(Looper.getMainLooper()))
   }
 

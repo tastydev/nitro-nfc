@@ -81,9 +81,9 @@ internal class TechnologyIo<T : TagTechnology>(
   }
 
   private fun <R> submit(operation: String, block: () -> R): Promise<R> {
-    val calledAt = IoTimingRecorder.callTimestamp()
+    val call = IoTimingRecorder.startCall()
     return Promise.parallel(NfcIoExecutor) {
-      IoTimingRecorder.measure(technology, operation, calledAt) {
+      IoTimingRecorder.measure(technology, operation, call) {
         try {
           return@measure block()
         } catch (error: Throwable) {

@@ -56,6 +56,9 @@ export declare class NfcTag extends HybridObject {
    * Stops reporting this tag while it stays in range, and calls `onRemoved` once it has been out of
    * range for `debounceMs`. The controller drops to low-power polling meanwhile, and further I/O on
    * this tag rejects. Returns `false` when the platform refused, and always on iOS.
+   *
+   * Android ignores one tag at a time. Calling this on another tag replaces the earlier call: its
+   * `onRemoved` never runs, and its tag can be reported again while it stays in range.
    */
   ignoreUntilRemoved(debounceMs: number, onRemoved: () => void): boolean
 }

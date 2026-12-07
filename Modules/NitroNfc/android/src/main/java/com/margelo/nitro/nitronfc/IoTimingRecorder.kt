@@ -3,6 +3,7 @@ package com.margelo.nitro.nitronfc
 import android.os.Handler
 import android.os.Looper
 import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.RuntimeResources
 import com.margelo.nitro.core.callAndForget
 
 /**
@@ -24,14 +25,17 @@ internal object IoTimingRecorder {
     return listeners.add(listener)
   }
 
-  /** A timestamp to pass to [measure], taken on the calling thread, or 0 when not recording. */
-  fun callTimestamp(): Long {
-    return if (isRecording) System.nanoTime() else 0L
+  /** When an operation was called, and by which runtime. */
+  class Call(val calledAtNanos: Long, val runtimeGeneration: Long)
+
+  /** The [Call] to pass to [measure], taken on the calling (main) thread, or `null` when not recording. */
+  fun startCall(): Call? {
+    return if (isRecording) Call(System.nanoTime(), RuntimeResources.generation) else null
   }
 
   /** Runs [block] on the NFC thread and reports its timing when a listener exists. */
-  fun <R> measure(technology: NfcTechnology, operation: String, calledAtNanos: Long, block: () -> R): R {
-    if (!isRecording || calledAtNanos == 0L) return block()
+  fun <R> measure(technology: NfcTechnology, operation: String, call: Call?, block: () -> R): R {
+    if (!isRecording || call == null) return block()
     val startedAt = System.nanoTime()
     val recordedFrames = mutableListOf<Double>()
     frames = recordedFrames
@@ -46,12 +50,14 @@ internal object IoTimingRecorder {
       val timing = NfcIoTiming(
         technology,
         operation,
-        millisecondsBetween(calledAtNanos, startedAt),
+        millisecondsBetween(call.calledAtNanos, startedAt),
         millisecondsBetween(startedAt, endedAt),
         recordedFrames.toDoubleArray(),
         succeeded,
       )
       mainHandler.post {
+        // After a reload the listeners belong to a runtime that did not call this operation.
+        if (RuntimeResources.generation != call.runtimeGeneration) return@post
         for (listener in listeners.snapshot) listener.callAndForget(timing)
       }
     }
