@@ -1,6 +1,10 @@
 # nitro-nfc
 
-NFC tag and card reading for NitroUI, built as a Nitro module. The feature set follows `react-native-nfc-manager` v4, with an API designed for Nitro:
+[![npm](https://img.shields.io/npm/v/nitro-nfc)](https://www.npmjs.com/package/nitro-nfc)
+[![CI](https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml/badge.svg)](https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/nitro-nfc)](https://github.com/tastydev/nitro-nfc/blob/master/LICENSE)
+
+NFC tag and card reading for [NitroUI](https://nitro-ui.com), built as a Nitro module. The feature set follows `react-native-nfc-manager` v4, with an API designed for Nitro:
 
 - **Typed handles.** Sessions, tags and technologies are HybridObjects. There is no global request state.
 - **Bytes.** Data is passed as `ArrayBuffer`.
@@ -11,19 +15,49 @@ NFC tag and card reading for NitroUI, built as a Nitro module. The feature set f
 | Platform | Status |
 |---|---|
 | Android | Implemented. Uses reader mode only (`NfcAdapter.enableReaderMode`). |
-| iOS | Stubs that throw `not-implemented`; see [iOS phase](#ios-phase). |
+| iOS | Stubs that throw `not-implemented`. CoreNFC support is planned. |
 | Shared C++ | `NdefCodec` and `MifareClassicCodec`, identical on both platforms. |
 
-## Setup
+## Requirements
 
-The module is an app-local workspace package (`Modules/NitroNfc`) imported as `nitro-nfc`. Module manifests are not merged, so the app's own `android/app/src/main/AndroidManifest.xml` must declare:
+| nitro-nfc | NitroUI | nitro-core |
+|---|---|---|
+| 0.x | 0.4.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
+
+The Android implementation uses SDK internals that can change between NitroUI minor versions, so each nitro-nfc release supports one NitroUI minor line. It's declared through the `nitro-ui-renderer` peer dependency.
+
+## Installation
+
+```sh
+bun add nitro-nfc
+```
+
+Add it to your app's own `dependencies`. NitroUI links the native modules that the app declares directly, not transitive ones. Then run `bun install`. The app's `postinstall` (`nitro-ui prepare`) generates the bindings and links the module. Rebuild the app afterwards with `bun run android`.
+
+### Android
+
+Module manifests are not merged, so the app's own `android/app/src/main/AndroidManifest.xml` must declare:
 
 ```xml
 <uses-permission android:name="android.permission.NFC" />
 <uses-feature android:name="android.hardware.nfc" android:required="false" />
 ```
 
-To launch the app from a tag, also add an `NDEF_DISCOVERED` intent filter to the main Activity. The app's `singleTask` launch mode routes later tags to the running app. Run `bun run nitro-ui prepare` after changing a spec.
+To launch the app from a tag, also add an `NDEF_DISCOVERED` intent filter to the main Activity. Give the Activity `android:launchMode="singleTask"`, which routes later tags to the running app:
+
+```xml
+<intent-filter>
+  <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+  <category android:name="android.intent.category.DEFAULT" />
+  <data android:scheme="https" android:host="your.domain" android:pathPrefix="/nfc" />
+</intent-filter>
+```
+
+The [example app's manifest](https://github.com/tastydev/nitro-nfc/blob/master/example/android/app/src/main/AndroidManifest.xml) shows the full setup.
+
+### iOS
+
+The iOS implementation isn't there yet. The module builds, and the capability checks answer (`Nfc.isSupported` reports CoreNFC availability), but reader sessions and tag I/O throw `not-implemented`. Until iOS support lands, gate NFC features by platform in cross-platform apps.
 
 ## Quick start
 
@@ -95,6 +129,7 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
   - Value blocks.
   - Sector trailers. It refuses access conditions that lock a sector forever unless `allowPermanentLock` is set.
 - **Hooks and helpers:** `useNfcAdapterState`, `useNfcReaderSession`, `withNfcTag`, `withTechnology`, `getNfcErrorCode`, `defaultNfcReaderSessionOptions`.
+- **Hex, Base64 and text.** Use the runtime's built-ins: `Uint8Array.prototype.toHex()`, `Uint8Array.fromHex()`, `toBase64()`, `TextEncoder` and `TextDecoder`.
 
 ## Measuring transceive times
 
@@ -122,8 +157,7 @@ subscription.remove()
 
 Events are posted to the JavaScript thread after the operation finishes. They can arrive just after the awaited promise resolves.
 
-The demo's **Run transceive benchmark** sends the same read-only frame N times, once one by one with `transceive` and once batched with `transceiveMany`, and shows both timings side by side.
-- **Hex, Base64 and text.** Use the runtime's built-ins: `Uint8Array.prototype.toHex()`, `Uint8Array.fromHex()`, `toBase64()`, `TextEncoder` and `TextDecoder`.
+The example app's **Run transceive benchmark** ([`runTransceiveBenchmark.ts`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/runTransceiveBenchmark.ts)) sends the same read-only frame N times, once one by one with `transceive` and once batched with `transceiveMany`, and shows both timings side by side.
 
 ## Errors
 
@@ -145,31 +179,19 @@ Every error message starts with `[nitro-nfc:<code>]`. `getNfcErrorCode(error)` r
 | `not-implemented` | The iOS stubs. |
 | `timeout` | `withNfcTag` found no tag in time. |
 
-## Where the code lives
+## Example app
 
-| Kind | Location | Why |
-|---|---|---|
-| Pure byte codecs (NDEF, MIFARE value blocks and access bits) | `cpp/` (shared C++ HybridObjects) | Byte-identical on both platforms. No JNI or Swift bridge on synchronous calls. |
-| Radio sessions, tags and protocol loops | `android/` (Kotlin), later `ios/` (Swift) | The OS NFC stacks have no C or C++ API. |
-| Frames needed between commands (APDU chaining, FAST_READ, ISO 15693 and FeliCa framing) | Kotlin and Swift, on the NFC thread | Saves a JavaScript round trip per command. |
+[`example/`](https://github.com/tastydev/nitro-nfc/tree/master/example) is a NitroUI app that exercises the whole API: tag discovery, NDEF, the codec self-test and the transceive benchmark. To run it from a clone:
 
-## Runtime lifetime on Android
+```sh
+bun install
+bun example android
+```
 
-A reload, or a finished Activity, closes the JavaScript runtime without running React cleanups. The Kotlin singletons would otherwise keep that runtime's listeners and its reader session, so the next runtime could not start a session. `ListenerSet`, `ReaderModeController` and `BackgroundNdefDispatcher` register with `RuntimeResources`, which closes them with the runtime: listeners are dropped, and session, launch and background tags release their connections and reject further I/O. `ignoreUntilRemoved` and the I/O timing events check its `generation`, so they never reach a runtime that did not ask for them.
+## Contributing
 
-`RuntimeResources` is `internal` in `nitro-ui-core`, not a public SDK API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.4.0 has no public equivalent. After an SDK upgrade, check that it still exists and still closes on reload, and switch to a public runtime-lifecycle hook if NitroUI adds one.
+The repository layout, development setup and release process are in [CONTRIBUTING.md](https://github.com/tastydev/nitro-nfc/blob/master/CONTRIBUTING.md).
 
-## iOS phase
+## License
 
-The Swift files in `ios/` compile against the generated specs but only stub the API. Each file lists its CoreNFC mapping. To finish iOS on physical iPhones:
-
-1. **Regenerate and check the stubs.** Run `bun run nitro-ui prepare` with Xcode available, then fix any stub signature drift.
-2. **Edit `ios/`:**
-   - Add `NFCReaderUsageDescription` to `Info.plist`.
-   - Add the entitlement `com.apple.developer.nfc.readersession.formats = [NDEF, TAG]`.
-   - Add `com.apple.developer.nfc.readersession.iso7816.select-identifiers` (the AIDs the app selects) and `com.apple.developer.nfc.readersession.felica.systemcodes` if needed.
-   - For launch tags, add associated domains for the launch URI and forward `SceneDelegate.scene(_:continue:)` with `ndefMessagePayload`.
-3. **Implement the reader session.** Wrap `NFCTagReaderSession` in `HybridNfcReaderSession`, using a dedicated serial `DispatchQueue` and CoreNFC's async APIs.
-4. **Verify on a device:**
-   - FeliCa packets go without the length byte.
-   - Whether `NFCISO15693Tag.sendRequest` inserts the UID for addressed requests.
+[MIT](https://github.com/tastydev/nitro-nfc/blob/master/LICENSE)
