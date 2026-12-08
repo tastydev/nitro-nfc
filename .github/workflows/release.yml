@@ -1,0 +1,72 @@
+name: Release
+
+# A pushed v* tag (created by `bun release`) publishes that version to npm.
+# Running the workflow manually does every step but publishes with --dry-run.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing (OIDC) and provenance
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: Update npm
+        run: npm install --global npm@latest
+
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Check the tag matches the package version
+        if: github.event_name == 'push'
+        run: |
+          version=$(node -p "require('./packages/nitro-nfc/package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match packages/nitro-nfc version $version"
+            exit 1
+          fi
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Pack and check package contents
+        run: bun run check:package
+
+      - name: Publish
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+          # Only used for the very first publish, before the trusted publisher is configured on npmjs.com.
+          # npm prefers OIDC when it is available. Delete this secret once trusted publishing works.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version=$(node -p "require('./packages/nitro-nfc/package.json').version")
+          dist_tag=latest
+          case "$version" in *-*) dist_tag=next ;; esac
+          flags="--provenance --access public --tag $dist_tag"
+          if [ "$DRY_RUN" = "true" ]; then flags="$flags --dry-run"; fi
+          npm publish ".release/nitro-nfc-$version.tgz" $flags
