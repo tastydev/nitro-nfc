@@ -4,7 +4,7 @@ name: Release
 # Running the workflow manually does every step but publishes with --dry-run.
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
 
 concurrency:

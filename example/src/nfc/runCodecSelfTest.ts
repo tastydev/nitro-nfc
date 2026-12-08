@@ -11,16 +11,22 @@ const bytes = (value: string) => Uint8Array.fromHex(value).buffer
 const cases: SelfTestCase[] = [
   {
     name: 'Text record encodes per NFC Forum',
-    run: () => hex(NdefCodec.encodeMessage({ records: [NdefCodec.createTextRecord('hello', 'en')] })) === 'd101085402656e68656c6c6f',
+    run: () =>
+      hex(NdefCodec.encodeMessage({ records: [NdefCodec.createTextRecord('hello', 'en')] })) ===
+      'd101085402656e68656c6c6f',
   },
   {
     name: 'URI record abbreviates https://www.',
-    run: () => hex(NdefCodec.encodeMessage({ records: [NdefCodec.createUriRecord('https://www.example.com')] })) === 'd1010c55026578616d706c652e636f6d',
+    run: () =>
+      hex(NdefCodec.encodeMessage({ records: [NdefCodec.createUriRecord('https://www.example.com')] })) ===
+      'd1010c55026578616d706c652e636f6d',
   },
   {
     name: 'Message round-trips through decode',
     run: () => {
-      const encoded = NdefCodec.encodeMessage({ records: [NdefCodec.createTextRecord('Grüße', 'de'), NdefCodec.createUriRecord('tel:+4912345')] })
+      const encoded = NdefCodec.encodeMessage({
+        records: [NdefCodec.createTextRecord('Grüße', 'de'), NdefCodec.createUriRecord('tel:+4912345')],
+      })
       const decoded = NdefCodec.decodeMessage(encoded)
       const text = decoded.records[0] === undefined ? undefined : NdefCodec.parseTextRecord(decoded.records[0])
       const uri = decoded.records[1] === undefined ? undefined : NdefCodec.parseUriRecord(decoded.records[1])
@@ -46,7 +52,12 @@ const cases: SelfTestCase[] = [
         mimeType: 'text/html',
       })
       const poster = NdefCodec.parseSmartPosterRecord(record)
-      return poster?.uri === 'https://nitronfc.example/nfc' && poster.titles[0]?.text === 'Nitro NFC Example' && poster.size === 1024 && poster.mimeType === 'text/html'
+      return (
+        poster?.uri === 'https://nitronfc.example/nfc' &&
+        poster.titles[0]?.text === 'Nitro NFC Example' &&
+        poster.size === 1024 &&
+        poster.mimeType === 'text/html'
+      )
     },
   },
   {
@@ -54,7 +65,9 @@ const cases: SelfTestCase[] = [
     run: () => {
       const payload = new Uint8Array(300).fill(0x41).buffer
       const encoded = NdefCodec.encodeMessage({ records: [NdefCodec.createMimeRecord('text/plain', payload)] })
-      return new Uint8Array(encoded)[0] === 0xc2 && NdefCodec.decodeMessage(encoded).records[0]?.payload.byteLength === 300
+      return (
+        new Uint8Array(encoded)[0] === 0xc2 && NdefCodec.decodeMessage(encoded).records[0]?.payload.byteLength === 300
+      )
     },
   },
   {
@@ -69,7 +82,12 @@ const cases: SelfTestCase[] = [
     name: 'Transport sector trailer encodes FF0780',
     run: () => {
       const trailer = MifareClassicCodec.encodeSectorTrailer(
-        { keyA: bytes('ffffffffffff'), access: { block0: 0, block1: 0, block2: 0, trailer: 1 }, generalPurposeByte: 0x69, keyB: bytes('ffffffffffff') },
+        {
+          keyA: bytes('ffffffffffff'),
+          access: { block0: 0, block1: 0, block2: 0, trailer: 1 },
+          generalPurposeByte: 0x69,
+          keyB: bytes('ffffffffffff'),
+        },
         false,
       )
       return hex(trailer) === 'ffffffffffffff078069ffffffffffff'
@@ -80,7 +98,12 @@ const cases: SelfTestCase[] = [
     run: () => {
       try {
         MifareClassicCodec.encodeSectorTrailer(
-          { keyA: bytes('ffffffffffff'), access: { block0: 0, block1: 0, block2: 0, trailer: 7 }, generalPurposeByte: 0, keyB: bytes('ffffffffffff') },
+          {
+            keyA: bytes('ffffffffffff'),
+            access: { block0: 0, block1: 0, block2: 0, trailer: 7 },
+            generalPurposeByte: 0,
+            keyB: bytes('ffffffffffff'),
+          },
           false,
         )
         return false
@@ -115,7 +138,12 @@ export function runCodecSelfTest(androidMessage: NdefMessage | undefined): strin
       decoded.records.length === androidMessage.records.length &&
       decoded.records.every((record, index) => {
         const original = androidMessage.records[index]
-        return original !== undefined && record.tnf === original.tnf && record.type === original.type && hex(record.payload) === hex(original.payload)
+        return (
+          original !== undefined &&
+          record.tnf === original.tnf &&
+          record.type === original.type &&
+          hex(record.payload) === hex(original.payload)
+        )
       })
     lines.push(`${matches ? 'PASS' : 'FAIL'} C++ codec matches the tag's Android-read message`)
   }

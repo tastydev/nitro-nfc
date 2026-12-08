@@ -44,7 +44,11 @@ export type { NfcVSystemInfo } from './types/NfcVSystemInfo'
 export type { NfcErrorCode } from './types/NfcErrorCode'
 export type { NfcIoTiming } from './types/NfcIoTiming'
 export { useNfcAdapterState, type NfcAdapterStatus } from './hooks/useNfcAdapterState'
-export { useNfcReaderSession, type NfcReaderSessionStatus, type UseNfcReaderSessionConfig } from './hooks/useNfcReaderSession'
+export {
+  useNfcReaderSession,
+  type NfcReaderSessionStatus,
+  type UseNfcReaderSessionConfig,
+} from './hooks/useNfcReaderSession'
 export { defaultNfcReaderSessionOptions } from './utils/defaultNfcReaderSessionOptions'
 export { getNfcErrorCode } from './utils/getNfcErrorCode'
 export { withNfcTag, type WithNfcTagOptions } from './utils/withNfcTag'

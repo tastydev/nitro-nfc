@@ -53,7 +53,8 @@ function describeTiming(timing: NfcIoTiming): string {
 }
 
 // With FLAG_READER_SKIP_NDEF_CHECK, Android skips NDEF detection, so tags never report Ndef.
-const NO_NDEF_MESSAGE = 'This tag reports no NDEF. With "Skip NDEF check" on, Android does not detect NDEF; turn it off and scan again.'
+const NO_NDEF_MESSAGE =
+  'This tag reports no NDEF. With "Skip NDEF check" on, Android does not detect NDEF; turn it off and scan again.'
 
 function describeError(error: unknown): string {
   const code = getNfcErrorCode(error)
@@ -71,7 +72,9 @@ export function NfcScreen() {
   const [technologies, setTechnologies] = useState(defaultNfcReaderSessionOptions.technologies)
   const [skipNdefCheck, setSkipNdefCheck] = useState(true)
   const [playPlatformSounds, setPlayPlatformSounds] = useState(true)
-  const [presenceDelayIndex, setPresenceDelayIndex] = useState(PRESENCE_DELAY_PRESETS.indexOf(DEFAULT_PRESENCE_DELAY_MS))
+  const [presenceDelayIndex, setPresenceDelayIndex] = useState(
+    PRESENCE_DELAY_PRESETS.indexOf(DEFAULT_PRESENCE_DELAY_MS),
+  )
   const [isoDepTimeoutMs, setIsoDepTimeoutMs] = useState<number | undefined>(DEFAULT_ISODEP_TIMEOUT_MS)
   const [isTimingEnabled, setIsTimingEnabled] = useState(false)
   const [benchmarkPresetIndex, setBenchmarkPresetIndex] = useState(0)
@@ -89,7 +92,12 @@ export function NfcScreen() {
   }, [isTimingEnabled, append])
 
   const options = useMemo<NfcReaderSessionOptions>(
-    () => ({ technologies, skipNdefCheck, playPlatformSounds, presenceCheckDelayMs: PRESENCE_DELAY_PRESETS[presenceDelayIndex] }),
+    () => ({
+      technologies,
+      skipNdefCheck,
+      playPlatformSounds,
+      presenceCheckDelayMs: PRESENCE_DELAY_PRESETS[presenceDelayIndex],
+    }),
     [technologies, skipNdefCheck, playPlatformSounds, presenceDelayIndex],
   )
 
@@ -138,7 +146,10 @@ export function NfcScreen() {
     run('Write text', async (current) => {
       const ndef = current.getNdef()
       if (ndef === undefined) return [NO_NDEF_MESSAGE]
-      const record = NdefCodec.createTextRecord(`Hello from NitroNfcExample at ${new Date().toLocaleTimeString()}`, 'en')
+      const record = NdefCodec.createTextRecord(
+        `Hello from NitroNfcExample at ${new Date().toLocaleTimeString()}`,
+        'en',
+      )
       await withTechnology(ndef, (handle) => handle.writeMessage({ records: [record] }))
       return [`  • ${describeNdefRecord(record)}`]
     })
@@ -147,7 +158,10 @@ export function NfcScreen() {
     run('Write launch tag', async (current) => {
       const ndef = current.getNdef()
       if (ndef === undefined) return [NO_NDEF_MESSAGE]
-      const records = [NdefCodec.createUriRecord(LAUNCH_TAG_URI), NdefCodec.createAndroidApplicationRecord('com.example.nitronfcexample')]
+      const records = [
+        NdefCodec.createUriRecord(LAUNCH_TAG_URI),
+        NdefCodec.createAndroidApplicationRecord('com.example.nitronfcexample'),
+      ]
       await withTechnology(ndef, (handle) => handle.writeMessage({ records }))
       return records.map((record) => `  • ${describeNdefRecord(record)}`)
     })
@@ -160,7 +174,9 @@ export function NfcScreen() {
         const lines: string[] = []
         try {
           const version = await handle.getVersion()
-          lines.push(`  GET_VERSION product type 0x${version.productType.toString(16)}, storage 0x${version.storageSize.toString(16)}`)
+          lines.push(
+            `  GET_VERSION product type 0x${version.productType.toString(16)}, storage 0x${version.storageSize.toString(16)}`,
+          )
         } catch (error) {
           lines.push(`  GET_VERSION unsupported (${describeError(error)})`)
         }
@@ -179,7 +195,10 @@ export function NfcScreen() {
         if (isoDepTimeoutMs !== undefined) await handle.setTimeout(isoDepTimeoutMs)
         const name = new TextEncoder().encode(PPSE_NAME).buffer
         const response = await handle.sendApdu({ cla: 0x00, ins: 0xa4, p1: 0x04, p2: 0x00, data: name, le: 256 })
-        return [`  SW ${response.statusWord.toString(16).toUpperCase()}, timeout ${handle.timeout} ms`, `  ${hex(response.data)}`]
+        return [
+          `  SW ${response.statusWord.toString(16).toUpperCase()}, timeout ${handle.timeout} ms`,
+          `  ${hex(response.data)}`,
+        ]
       })
     })
 
@@ -189,7 +208,9 @@ export function NfcScreen() {
       if (nfcV === undefined) return ['Not an ISO 15693 tag.']
       return withTechnology(nfcV, async (handle) => {
         const info = await handle.getSystemInfo()
-        return [`  Manufacturer 0x${handle.icManufacturerCode.toString(16)}, ${info.blockCount ?? '?'} blocks of ${info.blockSize ?? '?'} bytes`]
+        return [
+          `  Manufacturer 0x${handle.icManufacturerCode.toString(16)}, ${info.blockCount ?? '?'} blocks of ${info.blockSize ?? '?'} bytes`,
+        ]
       })
     })
 
@@ -221,34 +242,63 @@ export function NfcScreen() {
   const selfTest = () => append(...runCodecSelfTest(tag?.getNdef()?.cachedMessage))
 
   const toggleTechnology = (technology: NfcPollingTechnology) => {
-    setTechnologies((previous) => (previous.includes(technology) ? previous.filter((item) => item !== technology) : [...previous, technology]))
+    setTechnologies((previous) =>
+      previous.includes(technology) ? previous.filter((item) => item !== technology) : [...previous, technology],
+    )
   }
 
   const antenna = Nfc.getAntennaInfo()
   const antennaText =
-    antenna === undefined ? 'Antenna position: unknown' : `Antenna at ${antenna.antennas.map((position) => `(${position.x}, ${position.y}) mm`).join(', ')} on a ${antenna.deviceWidth}×${antenna.deviceHeight} mm device`
+    antenna === undefined
+      ? 'Antenna position: unknown'
+      : `Antenna at ${antenna.antennas.map((position) => `(${position.x}, ${position.y}) mm`).join(', ')} on a ${antenna.deviceWidth}×${antenna.deviceHeight} mm device`
   const presenceDelay = PRESENCE_DELAY_PRESETS[presenceDelayIndex]
-  const sessionText = session.error !== undefined ? `Session error: ${describeError(session.error)}` : session.isActive ? 'Reader armed: hold a tag to the phone.' : 'Reader off.'
+  const sessionText =
+    session.error !== undefined
+      ? `Session error: ${describeError(session.error)}`
+      : session.isActive
+        ? 'Reader armed: hold a tag to the phone.'
+        : 'Reader off.'
 
   return (
     <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never">
       <ScrollViewContent layout={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
-        <Text fontSize={22} fontWeight="semibold" color={textColor}>NFC</Text>
-        <Text color={textColor}>{adapter.isSupported ? (adapter.isEnabled ? 'NFC is on.' : 'NFC is off.') : 'This device has no NFC.'}</Text>
+        <Text fontSize={22} fontWeight="semibold" color={textColor}>
+          NFC
+        </Text>
+        <Text color={textColor}>
+          {adapter.isSupported ? (adapter.isEnabled ? 'NFC is on.' : 'NFC is off.') : 'This device has no NFC.'}
+        </Text>
         <Text color={0x888888ff}>{antennaText}</Text>
         <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <NfcButton title={isScanning ? 'Stop scanning' : 'Start scanning'} onPress={() => setIsScanning((value) => !value)} disabled={!adapter.isEnabled} />
+          <NfcButton
+            title={isScanning ? 'Stop scanning' : 'Start scanning'}
+            onPress={() => setIsScanning((value) => !value)}
+            disabled={!adapter.isEnabled}
+          />
           <NfcButton title="Open NFC settings" onPress={() => Nfc.openSettings()} />
         </View>
         <Text color={textColor}>{sessionText}</Text>
 
-        <Text fontWeight="semibold" color={textColor}>Reader mode (applies on the next start)</Text>
+        <Text fontWeight="semibold" color={textColor}>
+          Reader mode (applies on the next start)
+        </Text>
         <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {POLLING_TECHNOLOGIES.map(({ technology, label }) => (
-            <NfcButton key={label} title={`${technologies.includes(technology) ? '☑' : '☐'} NFC-${label}`} onPress={() => toggleTechnology(technology)} />
+            <NfcButton
+              key={label}
+              title={`${technologies.includes(technology) ? '☑' : '☐'} NFC-${label}`}
+              onPress={() => toggleTechnology(technology)}
+            />
           ))}
-          <NfcButton title={`${skipNdefCheck ? '☑' : '☐'} Skip NDEF check`} onPress={() => setSkipNdefCheck((value) => !value)} />
-          <NfcButton title={`${playPlatformSounds ? '☑' : '☐'} Sounds`} onPress={() => setPlayPlatformSounds((value) => !value)} />
+          <NfcButton
+            title={`${skipNdefCheck ? '☑' : '☐'} Skip NDEF check`}
+            onPress={() => setSkipNdefCheck((value) => !value)}
+          />
+          <NfcButton
+            title={`${playPlatformSounds ? '☑' : '☐'} Sounds`}
+            onPress={() => setPlayPlatformSounds((value) => !value)}
+          />
           <NfcButton
             title={`Presence check: ${presenceDelay === undefined ? 'default' : `${presenceDelay} ms`}`}
             onPress={() => setPresenceDelayIndex((index) => (index + 1) % PRESENCE_DELAY_PRESETS.length)}
@@ -259,21 +309,30 @@ export function NfcScreen() {
           />
         </View>
 
-        <Text fontWeight="semibold" color={textColor}>{tag === undefined ? 'No tag yet' : `Last tag ${hex(tag.id)}`}</Text>
+        <Text fontWeight="semibold" color={textColor}>
+          {tag === undefined ? 'No tag yet' : `Last tag ${hex(tag.id)}`}
+        </Text>
         <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <NfcButton title="Write text" onPress={writeText} disabled={tag === undefined} />
           <NfcButton title="Write launch tag" onPress={writeLaunchTag} disabled={tag === undefined} />
           <NfcButton title="Ultralight pages" onPress={readUltralight} disabled={tag === undefined} />
           <NfcButton title="IsoDep PPSE" onPress={selectPpse} disabled={tag === undefined} />
           <NfcButton title="NfcV info" onPress={readNfcV} disabled={tag === undefined} />
-          {Nfc.isMifareClassicSupported ? <NfcButton title="Classic sector 0" onPress={readClassicSector} disabled={tag === undefined} /> : null}
+          {Nfc.isMifareClassicSupported ? (
+            <NfcButton title="Classic sector 0" onPress={readClassicSector} disabled={tag === undefined} />
+          ) : null}
           <NfcButton title="Ignore until removed" onPress={ignoreUntilRemoved} disabled={tag === undefined} />
           <NfcButton title="Codec self-test" onPress={selfTest} />
         </View>
 
-        <Text fontWeight="semibold" color={textColor}>Timing</Text>
+        <Text fontWeight="semibold" color={textColor}>
+          Timing
+        </Text>
         <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <NfcButton title={`${isTimingEnabled ? '☑' : '☐'} Log I/O timings`} onPress={() => setIsTimingEnabled((value) => !value)} />
+          <NfcButton
+            title={`${isTimingEnabled ? '☑' : '☐'} Log I/O timings`}
+            onPress={() => setIsTimingEnabled((value) => !value)}
+          />
           <NfcButton
             title={`Benchmark ×${benchmarkIterations}`}
             onPress={() => setBenchmarkPresetIndex((index) => (index + 1) % BENCHMARK_ITERATION_PRESETS.length)}

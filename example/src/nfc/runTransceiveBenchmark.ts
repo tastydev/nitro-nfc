@@ -13,7 +13,8 @@ const bytes = (value: string) => Uint8Array.fromHex(value).buffer
 function findTarget(tag: NfcTag): BenchmarkTarget | undefined {
   const isoDep = tag.getIsoDep()
   // SELECT the payment directory (2PAY.SYS.DDF01); cards without it still answer with a status word.
-  if (isoDep !== undefined) return { name: 'IsoDep SELECT PPSE', transceiver: isoDep, frame: bytes('00a404000e325041592e5359532e444446303100') }
+  if (isoDep !== undefined)
+    return { name: 'IsoDep SELECT PPSE', transceiver: isoDep, frame: bytes('00a404000e325041592e5359532e444446303100') }
   const ultralight = tag.getMifareUltralight()
   if (ultralight !== undefined) return { name: 'Ultralight READ page 0', transceiver: ultralight, frame: bytes('3000') }
   const nfcV = tag.getNfcV()
@@ -32,7 +33,8 @@ function stats(values: number[]): string {
   return `avg ${average.toFixed(2)} ms (min ${minimum.toFixed(2)}, max ${maximum.toFixed(2)})`
 }
 
-const average = (values: number[]) => (values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length)
+const average = (values: number[]) =>
+  values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length
 
 /** Lets timing events posted after the last await reach JavaScript. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
@@ -61,8 +63,12 @@ export async function runTransceiveBenchmark(tag: NfcTag, iterations: number): P
         roundTrips.push(performance.now() - startedAt)
       }
       await settle()
-      const sequentialRadio = timings.filter((timing) => timing.operation === 'transceive').flatMap((timing) => timing.frameDurationsMs)
-      const sequentialQueue = timings.filter((timing) => timing.operation === 'transceive').map((timing) => timing.queuedMs)
+      const sequentialRadio = timings
+        .filter((timing) => timing.operation === 'transceive')
+        .flatMap((timing) => timing.frameDurationsMs)
+      const sequentialQueue = timings
+        .filter((timing) => timing.operation === 'transceive')
+        .map((timing) => timing.queuedMs)
       timings.length = 0
 
       const batchStartedAt = performance.now()

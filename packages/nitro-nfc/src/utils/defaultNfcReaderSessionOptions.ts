@@ -7,7 +7,12 @@ import type { NfcReaderSessionOptions } from '../types/NfcReaderSessionOptions'
  * `{ ...defaultNfcReaderSessionOptions, skipNdefCheck: true }`.
  */
 export const defaultNfcReaderSessionOptions: NfcReaderSessionOptions = {
-  technologies: [NfcPollingTechnology.NfcA, NfcPollingTechnology.NfcB, NfcPollingTechnology.NfcF, NfcPollingTechnology.NfcV],
+  technologies: [
+    NfcPollingTechnology.NfcA,
+    NfcPollingTechnology.NfcB,
+    NfcPollingTechnology.NfcF,
+    NfcPollingTechnology.NfcV,
+  ],
   skipNdefCheck: false,
   playPlatformSounds: true,
 }
