@@ -6,6 +6,27 @@
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>NitroNfcExample</string>
+	<key>NFCReaderUsageDescription</key>
+	<string>Read and write NFC tags and cards.</string>
+	<key>com.apple.developer.nfc.readersession.felica.systemcodes</key>
+	<array>
+		<string>12FC</string>
+		<string>0003</string>
+	</array>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D2760000850101</string>
+		<string>D2760001448000</string>
+		<string>D27600014601</string>
+		<string>D27600014606</string>
+		<string>D27600000102</string>
+		<string>A000000167455349474E</string>
+		<string>D27600006601</string>
+		<string>D27600014602</string>
+		<string>E828BD080FA000000167455349474E</string>
+		<string>E828BD080FD27600006601</string>
+		<string>D27600014603</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

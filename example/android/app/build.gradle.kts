@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
   id("com.android.application")
   id("org.jetbrains.kotlin.android")
   id("com.margelo.nitroui")
+}
+
+// Each developer's settings, from local.properties, which Git ignores. See CONTRIBUTING.md.
+val localProperties = Properties().apply {
+  val file = rootProject.file("local.properties")
+  if (file.isFile) file.inputStream().use { load(it) }
 }
 
 android {
@@ -9,7 +17,7 @@ android {
   compileSdk = 36
   ndkVersion = "29.0.14206865"
   defaultConfig {
-    applicationId = "com.example.nitronfcexample"
+    applicationId = localProperties.getProperty("applicationId") ?: "com.example.nitronfcexample"
     minSdk = 26
     targetSdk = 36
     versionCode = 1

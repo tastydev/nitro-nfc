@@ -1,0 +1,8 @@
+// Copy this file to Signing.local.xcconfig (ignored by Git), then uncomment and fill in the settings.
+// Set them here rather than in Xcode's Signing & Capabilities tab, which writes them into the shared project.
+
+// Your Apple Developer team ID, from Xcode > Settings > Accounts. NFC Tag Reading needs a paid team.
+// DEVELOPMENT_TEAM = ABCDE12345
+
+// A bundle identifier your team can register.
+// PRODUCT_BUNDLE_IDENTIFIER = com.yourname.NitroNfcExample

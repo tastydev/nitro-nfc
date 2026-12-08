@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   defaultNfcReaderSessionOptions,
   getNfcErrorCode,
@@ -10,12 +10,14 @@ import {
   NfcTechnology,
   useNfcAdapterState,
   useNfcReaderSession,
+  withNfcTag,
   withTechnology,
   type NdefMessage,
   type NfcIoTiming,
   type NfcReaderSessionOptions,
   type NfcTag,
 } from 'nitro-nfc'
+import { Platform } from 'nitro-ui-core'
 import { ScrollView, ScrollViewContent, Text, useColorScheme, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { describeNdefRecord } from './describeNdefRecord'
 import { NfcButton } from './NfcButton'
@@ -36,7 +38,13 @@ const POLLING_TECHNOLOGIES: { technology: NfcPollingTechnology; label: string }[
   { technology: NfcPollingTechnology.NfcV, label: 'V' },
 ]
 
+// The iOS scanning sheet covers the app while a session runs, so on iOS each action scans its own tag.
+const isIOS = Platform.OS === 'ios'
+const ALERT_MESSAGE = 'Hold an NFC tag near the top of your iPhone.'
+
 const hex = (buffer: ArrayBuffer) => new Uint8Array(buffer).toHex().toUpperCase()
+// Tags from an iOS NDEF-only session have no id.
+const describeId = (tag: NfcTag) => (tag.id.byteLength === 0 ? '(no id)' : hex(tag.id))
 
 function describeMessage(message: NdefMessage): string[] {
   return message.records.map((record) => `  • ${describeNdefRecord(record)}`)
@@ -52,9 +60,9 @@ function describeTiming(timing: NfcIoTiming): string {
   return `⏱ ${NfcTechnology[timing.technology]}.${timing.operation}: queued ${timing.queuedMs.toFixed(2)} ms, ${timing.durationMs.toFixed(2)} ms on NFC thread${frameText}${outcome}`
 }
 
-// With FLAG_READER_SKIP_NDEF_CHECK, Android skips NDEF detection, so tags never report Ndef.
+// With "Skip NDEF check", the reader skips NDEF detection, so tags never report Ndef.
 const NO_NDEF_MESSAGE =
-  'This tag reports no NDEF. With "Skip NDEF check" on, Android does not detect NDEF; turn it off and scan again.'
+  'This tag reports no NDEF. With "Skip NDEF check" on, the reader does not detect NDEF; turn it off and scan again.'
 
 function describeError(error: unknown): string {
   const code = getNfcErrorCode(error)
@@ -70,8 +78,10 @@ export function NfcScreen() {
   const adapter = useNfcAdapterState()
   const [isScanning, setIsScanning] = useState(false)
   const [technologies, setTechnologies] = useState(defaultNfcReaderSessionOptions.technologies)
-  const [skipNdefCheck, setSkipNdefCheck] = useState(true)
+  // On iOS the NDEF actions scan their own tag, so read NDEF on discovery there by default.
+  const [skipNdefCheck, setSkipNdefCheck] = useState(!isIOS)
   const [playPlatformSounds, setPlayPlatformSounds] = useState(true)
+  const [ndefOnly, setNdefOnly] = useState(false)
   const [presenceDelayIndex, setPresenceDelayIndex] = useState(
     PRESENCE_DELAY_PRESETS.indexOf(DEFAULT_PRESENCE_DELAY_MS),
   )
@@ -97,21 +107,42 @@ export function NfcScreen() {
       skipNdefCheck,
       playPlatformSounds,
       presenceCheckDelayMs: PRESENCE_DELAY_PRESETS[presenceDelayIndex],
+      alertMessage: ALERT_MESSAGE,
+      ndefOnly,
     }),
-    [technologies, skipNdefCheck, playPlatformSounds, presenceDelayIndex],
+    [technologies, skipNdefCheck, playPlatformSounds, presenceDelayIndex, ndefOnly],
   )
+
+  // iOS stops polling after each tag; the scan loop shows the tag in the sheet and scans for the next one.
+  const scanNextRef = useRef<(summary: string) => void>(() => undefined)
 
   const onTag = useCallback(
     (discovered: NfcTag) => {
       setTag(discovered)
       const technologyNames = discovered.technologies.map((technology) => NfcTechnology[technology]).join(', ')
       const cached = discovered.getNdef()?.cachedMessage
-      append(`Tag ${hex(discovered.id)} [${technologyNames}]`, ...(cached === undefined ? [] : describeMessage(cached)))
+      append(
+        `Tag ${describeId(discovered)} [${technologyNames}]`,
+        ...(cached === undefined ? [] : describeMessage(cached)),
+      )
+      if (isIOS) scanNextRef.current(`Read ${describeId(discovered)} [${technologyNames}]. Hold the next tag.`)
     },
     [append],
   )
 
   const session = useNfcReaderSession(options, onTag, { enabled: isScanning && adapter.isEnabled })
+  // A session that ended on its own, such as when the user cancelled the iOS sheet, turns scanning off, so a later
+  // option change does not open a new sheet.
+  useEffect(() => {
+    if (session.error !== undefined) setIsScanning(false)
+  }, [session.error])
+  const { restartPolling, setAlertMessage } = session
+  useEffect(() => {
+    scanNextRef.current = (summary) => {
+      setAlertMessage(summary)
+      restartPolling()
+    }
+  }, [restartPolling, setAlertMessage])
 
   useEffect(() => {
     const launchMessage = Nfc.getLaunchMessage()
@@ -130,17 +161,25 @@ export function NfcScreen() {
 
   const run = useCallback(
     (label: string, action: (current: NfcTag) => Promise<string[]>) => {
+      const onDone = (lines: string[]) => append(`${label}: done`, ...lines)
+      const onError = (error: unknown) => append(`${label} failed: ${describeError(error)}`)
+      if (isIOS) {
+        // Opens the sheet, runs the action on the tag the user holds up, and closes the sheet again.
+        withNfcTag(options, (current) => {
+          setTag(current)
+          return action(current)
+        }).then(onDone, onError)
+        return
+      }
       if (tag === undefined) {
         append(`${label}: scan a tag first.`)
         return
       }
-      action(tag).then(
-        (lines) => append(`${label}: done`, ...lines),
-        (error: unknown) => append(`${label} failed: ${describeError(error)}`),
-      )
+      action(tag).then(onDone, onError)
     },
-    [append, tag],
+    [append, options, tag],
   )
+  const canRun = isIOS || tag !== undefined
 
   const writeText = () =>
     run('Write text', async (current) => {
@@ -158,10 +197,9 @@ export function NfcScreen() {
     run('Write launch tag', async (current) => {
       const ndef = current.getNdef()
       if (ndef === undefined) return [NO_NDEF_MESSAGE]
-      const records = [
-        NdefCodec.createUriRecord(LAUNCH_TAG_URI),
-        NdefCodec.createAndroidApplicationRecord('com.example.nitronfcexample'),
-      ]
+      // The URI alone launches the app: the Android manifest's NDEF_DISCOVERED filter matches it. An Android
+      // Application Record would need the application ID, which each developer sets in local.properties.
+      const records = [NdefCodec.createUriRecord(LAUNCH_TAG_URI)]
       await withTechnology(ndef, (handle) => handle.writeMessage({ records }))
       return records.map((record) => `  • ${describeNdefRecord(record)}`)
     })
@@ -179,6 +217,8 @@ export function NfcScreen() {
           )
         } catch (error) {
           lines.push(`  GET_VERSION unsupported (${describeError(error)})`)
+          // iOS cannot wake a tag that rejected a command; it answers nothing more until it is discovered again.
+          if (isIOS) return lines
         }
         const started = performance.now()
         const pages = await handle.readPageRange(0, 16)
@@ -187,16 +227,19 @@ export function NfcScreen() {
       })
     })
 
-  const selectPpse = () =>
-    run('IsoDep SELECT PPSE', async (current) => {
+  const selectApplication = () =>
+    run('IsoDep SELECT', async (current) => {
       const isoDep = current.getIsoDep()
       if (isoDep === undefined) return ['Not an ISO-DEP card.']
       return withTechnology(isoDep, async (handle) => {
         if (isoDepTimeoutMs !== undefined) await handle.setTimeout(isoDepTimeoutMs)
-        const name = new TextEncoder().encode(PPSE_NAME).buffer
+        // iOS reserves payment applications such as the PPSE, so there select the application iOS selected on
+        // discovery, which the Info.plist lists.
+        const aid = handle.initialSelectedAid
+        const name = aid === undefined ? new TextEncoder().encode(PPSE_NAME).buffer : Uint8Array.fromHex(aid).buffer
         const response = await handle.sendApdu({ cla: 0x00, ins: 0xa4, p1: 0x04, p2: 0x00, data: name, le: 256 })
         return [
-          `  SW ${response.statusWord.toString(16).toUpperCase()}, timeout ${handle.timeout} ms`,
+          `  ${aid ?? PPSE_NAME}: SW ${response.statusWord.toString(16).toUpperCase()}, timeout ${handle.timeout} ms`,
           `  ${hex(response.data)}`,
         ]
       })
@@ -262,7 +305,16 @@ export function NfcScreen() {
 
   return (
     <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never">
-      <ScrollViewContent layout={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+      {/* With contentInsetAdjustmentBehavior="never", the content pads for the safe area itself, including the tab bar. */}
+      <ScrollViewContent
+        layout={{
+          paddingTop: insets.top + 16,
+          paddingBottom: insets.bottom + 16,
+          paddingLeft: insets.left + 16,
+          paddingRight: insets.right + 16,
+          gap: 12,
+        }}
+      >
         <Text fontSize={22} fontWeight="semibold" color={textColor}>
           NFC
         </Text>
@@ -276,12 +328,12 @@ export function NfcScreen() {
             onPress={() => setIsScanning((value) => !value)}
             disabled={!adapter.isEnabled}
           />
-          <NfcButton title="Open NFC settings" onPress={() => Nfc.openSettings()} />
+          {isIOS ? null : <NfcButton title="Open NFC settings" onPress={() => Nfc.openSettings()} />}
         </View>
         <Text color={textColor}>{sessionText}</Text>
 
         <Text fontWeight="semibold" color={textColor}>
-          Reader mode (applies on the next start)
+          Reader options (apply on the next start)
         </Text>
         <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {POLLING_TECHNOLOGIES.map(({ technology, label }) => (
@@ -295,14 +347,20 @@ export function NfcScreen() {
             title={`${skipNdefCheck ? '☑' : '☐'} Skip NDEF check`}
             onPress={() => setSkipNdefCheck((value) => !value)}
           />
-          <NfcButton
-            title={`${playPlatformSounds ? '☑' : '☐'} Sounds`}
-            onPress={() => setPlayPlatformSounds((value) => !value)}
-          />
-          <NfcButton
-            title={`Presence check: ${presenceDelay === undefined ? 'default' : `${presenceDelay} ms`}`}
-            onPress={() => setPresenceDelayIndex((index) => (index + 1) % PRESENCE_DELAY_PRESETS.length)}
-          />
+          {isIOS ? (
+            <NfcButton title={`${ndefOnly ? '☑' : '☐'} NDEF only`} onPress={() => setNdefOnly((value) => !value)} />
+          ) : (
+            <>
+              <NfcButton
+                title={`${playPlatformSounds ? '☑' : '☐'} Sounds`}
+                onPress={() => setPlayPlatformSounds((value) => !value)}
+              />
+              <NfcButton
+                title={`Presence check: ${presenceDelay === undefined ? 'default' : `${presenceDelay} ms`}`}
+                onPress={() => setPresenceDelayIndex((index) => (index + 1) % PRESENCE_DELAY_PRESETS.length)}
+              />
+            </>
+          )}
           <NfcButton
             title={`IsoDep timeout: ${isoDepTimeoutMs === undefined ? 'default' : `${isoDepTimeoutMs} ms`}`}
             onPress={() => setIsoDepTimeoutMs((value) => (value === undefined ? DEFAULT_ISODEP_TIMEOUT_MS : undefined))}
@@ -310,18 +368,20 @@ export function NfcScreen() {
         </View>
 
         <Text fontWeight="semibold" color={textColor}>
-          {tag === undefined ? 'No tag yet' : `Last tag ${hex(tag.id)}`}
+          {tag === undefined ? (isIOS ? 'Each action scans a tag' : 'No tag yet') : `Last tag ${describeId(tag)}`}
         </Text>
         <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <NfcButton title="Write text" onPress={writeText} disabled={tag === undefined} />
-          <NfcButton title="Write launch tag" onPress={writeLaunchTag} disabled={tag === undefined} />
-          <NfcButton title="Ultralight pages" onPress={readUltralight} disabled={tag === undefined} />
-          <NfcButton title="IsoDep PPSE" onPress={selectPpse} disabled={tag === undefined} />
-          <NfcButton title="NfcV info" onPress={readNfcV} disabled={tag === undefined} />
+          <NfcButton title="Write text" onPress={writeText} disabled={!canRun} />
+          <NfcButton title="Write launch tag" onPress={writeLaunchTag} disabled={!canRun} />
+          <NfcButton title="Ultralight pages" onPress={readUltralight} disabled={!canRun} />
+          <NfcButton title="IsoDep SELECT" onPress={selectApplication} disabled={!canRun} />
+          <NfcButton title="NfcV info" onPress={readNfcV} disabled={!canRun} />
           {Nfc.isMifareClassicSupported ? (
-            <NfcButton title="Classic sector 0" onPress={readClassicSector} disabled={tag === undefined} />
+            <NfcButton title="Classic sector 0" onPress={readClassicSector} disabled={!canRun} />
           ) : null}
-          <NfcButton title="Ignore until removed" onPress={ignoreUntilRemoved} disabled={tag === undefined} />
+          {isIOS ? null : (
+            <NfcButton title="Ignore until removed" onPress={ignoreUntilRemoved} disabled={tag === undefined} />
+          )}
           <NfcButton title="Codec self-test" onPress={selfTest} />
         </View>
 
@@ -337,7 +397,7 @@ export function NfcScreen() {
             title={`Benchmark ×${benchmarkIterations}`}
             onPress={() => setBenchmarkPresetIndex((index) => (index + 1) % BENCHMARK_ITERATION_PRESETS.length)}
           />
-          <NfcButton title="Run transceive benchmark" onPress={benchmark} disabled={tag === undefined} />
+          <NfcButton title="Run transceive benchmark" onPress={benchmark} disabled={!canRun} />
           <NfcButton title="Clear log" onPress={() => setLog([])} />
         </View>
 

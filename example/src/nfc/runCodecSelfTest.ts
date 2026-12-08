@@ -22,6 +22,13 @@ const cases: SelfTestCase[] = [
       'd1010c55026578616d706c652e636f6d',
   },
   {
+    name: 'Android Application Record encodes as android.com:pkg',
+    run: () =>
+      hex(
+        NdefCodec.encodeMessage({ records: [NdefCodec.createAndroidApplicationRecord('com.example.nitronfcexample')] }),
+      ) === 'd40f1b616e64726f69642e636f6d3a706b67636f6d2e6578616d706c652e6e6974726f6e66636578616d706c65',
+  },
+  {
     name: 'Message round-trips through decode',
     run: () => {
       const encoded = NdefCodec.encodeMessage({
