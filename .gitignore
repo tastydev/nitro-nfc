@@ -4,6 +4,9 @@ node_modules/
 *.tsbuildinfo
 **/xcuserdata/
 
+# Example app (iOS): each developer's signing team and bundle identifier
+example/ios/Signing.local.xcconfig
+
 # Example app (Android)
 example/android/.gradle/
 example/android/.kotlin/

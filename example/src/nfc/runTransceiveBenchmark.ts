@@ -12,9 +12,9 @@ const bytes = (value: string) => Uint8Array.fromHex(value).buffer
 /** Picks a read-only command for the tag's most specific technology. */
 function findTarget(tag: NfcTag): BenchmarkTarget | undefined {
   const isoDep = tag.getIsoDep()
-  // SELECT the payment directory (2PAY.SYS.DDF01); cards without it still answer with a status word.
-  if (isoDep !== undefined)
-    return { name: 'IsoDep SELECT PPSE', transceiver: isoDep, frame: bytes('00a404000e325041592e5359532e444446303100') }
+  // SELECT the master file by file identifier; every ISO 7816 card answers with a status word. iOS checks only
+  // SELECT by application name against the Info.plist, so this works on both platforms.
+  if (isoDep !== undefined) return { name: 'IsoDep SELECT MF', transceiver: isoDep, frame: bytes('00a4000c023f00') }
   const ultralight = tag.getMifareUltralight()
   if (ultralight !== undefined) return { name: 'Ultralight READ page 0', transceiver: ultralight, frame: bytes('3000') }
   const nfcV = tag.getNfcV()
