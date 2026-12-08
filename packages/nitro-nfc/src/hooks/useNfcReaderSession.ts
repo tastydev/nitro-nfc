@@ -45,6 +45,7 @@ export function useNfcReaderSession(
     optionsRef.current = options
   })
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: optionsKey recreates the session when the options' content changes; the effect reads them through optionsRef.
   useEffect(() => {
     if (!config.enabled) return undefined
     const session = Nfc.createReaderSession(optionsRef.current)

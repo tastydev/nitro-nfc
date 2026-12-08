@@ -3,8 +3,17 @@ node_modules/
 .DS_Store
 *.tsbuildinfo
 **/xcuserdata/
-android/.gradle/
-android/.kotlin/
-android/local.properties
-android/**/build/
-android/**/.cxx/
+
+# Example app (Android)
+example/android/.gradle/
+example/android/.kotlin/
+example/android/local.properties
+example/android/**/build/
+example/android/**/.cxx/
+
+# Packing and publishing
+.release/
+*.tgz
+# Copied from the repository root by scripts/prepack.ts
+packages/nitro-nfc/README.md
+packages/nitro-nfc/LICENSE

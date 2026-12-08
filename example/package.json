@@ -1,0 +1,26 @@
+{
+  "name": "nitro-nfc-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "nitro-ui start",
+    "ios": "nitro-ui ios",
+    "android": "nitro-ui android",
+    "android:release": "nitro-ui android --release",
+    "android:release:build": "nitro-ui android --build-only --release",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "nitro-nfc": "workspace:*",
+    "nitro-ui-cli": "catalog:",
+    "nitro-ui-core": "catalog:",
+    "nitro-ui-glass": "catalog:",
+    "nitro-ui-navigation": "catalog:",
+    "nitro-ui-renderer": "catalog:",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

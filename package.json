@@ -1,30 +1,77 @@
 {
-  "name": "nitro-nfc-example",
+  "name": "nitro-nfc-monorepo",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "Modules/*"
-  ],
-  "scripts": {
-    "postinstall": "nitro-ui prepare",
-    "start": "nitro-ui start",
-    "ios": "nitro-ui ios",
-    "android": "nitro-ui android",
-    "android:release": "nitro-ui android --release",
-    "android:release:build": "nitro-ui android --build-only --release",
-    "typecheck": "tsc --noEmit"
+  "packageManager": "bun@1.4.5",
+  "workspaces": {
+    "packages": [
+      "packages/*",
+      "example"
+    ],
+    "catalog": {
+      "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+      "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+      "nitro-ui-cli": "0.4.0",
+      "nitro-ui-core": "0.4.0",
+      "nitro-ui-glass": "0.4.0",
+      "nitro-ui-navigation": "0.4.0",
+      "nitro-ui-renderer": "0.4.0",
+      "nitro-ui-runtime": "0.4.0",
+      "react": "19.3.0",
+      "@types/react": "19.3.0",
+      "typescript": "7.0.2"
+    }
   },
-  "dependencies": {
-    "nitro-ui-core": "0.4.0",
-    "nitro-ui-renderer": "0.4.0",
-    "nitro-ui-navigation": "0.4.0",
-    "nitro-ui-glass": "0.4.0",
-    "nitro-ui-cli": "0.4.0",
-    "nitro-nfc": "workspace:*",
-    "react": "19.3.0"
+  "scripts": {
+    "postinstall": "nitro-ui prepare --root example",
+    "example": "bun --cwd example",
+    "nfc": "bun --cwd packages/nitro-nfc",
+    "specs": "bun nfc specs",
+    "typecheck": "bun specs && bun nfc typecheck && bun example typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "check:package": "bun scripts/check-package.ts",
+    "release": "release-it"
+  },
+  "release-it": {
+    "git": {
+      "commitMessage": "chore: release ${version}",
+      "tagName": "v${version}",
+      "requireBranch": "master"
+    },
+    "npm": {
+      "publish": false
+    },
+    "github": {
+      "release": true,
+      "releaseName": "v${version}"
+    },
+    "hooks": {
+      "before:init": "bun run lint && bun run typecheck && bun run check:package",
+      "after:bump": "bun install --ignore-scripts"
+    },
+    "plugins": {
+      "@release-it/bumper": {
+        "out": [
+          {
+            "file": "packages/nitro-nfc/package.json",
+            "path": "version"
+          }
+        ]
+      },
+      "@release-it/conventional-changelog": {
+        "preset": {
+          "name": "conventionalcommits"
+        },
+        "infile": "CHANGELOG.md"
+      }
+    }
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
-    "typescript": "7.0.2"
+    "@biomejs/biome": "^2.6.10",
+    "@release-it/bumper": "^8.0.1",
+    "@release-it/conventional-changelog": "^12.0.2",
+    "release-it": "^21.2.0"
   }
 }
