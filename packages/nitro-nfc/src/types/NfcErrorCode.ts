@@ -16,5 +16,4 @@ export type NfcErrorCode =
   | 'session-invalidated'
   | 'not-enabled'
   | 'not-supported'
-  | 'not-implemented'
   | 'timeout'

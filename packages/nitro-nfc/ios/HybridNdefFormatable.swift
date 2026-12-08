@@ -5,8 +5,8 @@ final class HybridNdefFormatable: HybridNdefFormatableSpec {
   var technology: NfcTechnology { return .ndefformatable }
   var isConnected: Bool { return false }
 
-  func connect() throws -> any Promise<Void> { throw NfcNotImplemented.error("NdefFormatable.connect") }
-  func close() throws -> any Promise<Void> { throw NfcNotImplemented.error("NdefFormatable.close") }
-  func format(message: NdefMessage) throws -> any Promise<Void> { throw NfcNotImplemented.error("NdefFormatable.format") }
-  func formatReadOnly(message: NdefMessage) throws -> any Promise<Void> { throw NfcNotImplemented.error("NdefFormatable.formatReadOnly") }
+  func connect() throws -> any Promise<Void> { throw NfcError.androidOnly("NdefFormatable.connect") }
+  func close() throws -> any Promise<Void> { throw NfcError.androidOnly("NdefFormatable.close") }
+  func format(message: NdefMessage) throws -> any Promise<Void> { throw NfcError.androidOnly("NdefFormatable.format") }
+  func formatReadOnly(message: NdefMessage) throws -> any Promise<Void> { throw NfcError.androidOnly("NdefFormatable.formatReadOnly") }
 }

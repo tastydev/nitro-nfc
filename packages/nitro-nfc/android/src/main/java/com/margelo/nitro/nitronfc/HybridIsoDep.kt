@@ -6,10 +6,18 @@ import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Promise
 
-/** ISO-DEP access through Android's `IsoDep`. */
+/**
+ * ISO-DEP access through Android's `IsoDep`.
+ *
+ * @param applicationData The ATQB application data from the tag's `NfcB`, for type B cards.
+ */
 @Keep
 @DoNotStrip
-class HybridIsoDep internal constructor(platform: IsoDep, connection: TagConnection) : HybridIsoDepSpec() {
+class HybridIsoDep internal constructor(
+  platform: IsoDep,
+  applicationData: ByteArray?,
+  connection: TagConnection,
+) : HybridIsoDepSpec() {
   private val io = TechnologyIo(platform, NfcTechnology.ISODEP, connection, TimeoutTechnology({ platform.timeout }, { platform.timeout = it }))
 
   override val technology: NfcTechnology = NfcTechnology.ISODEP
@@ -17,6 +25,7 @@ class HybridIsoDep internal constructor(platform: IsoDep, connection: TagConnect
     get() = io.isConnected
   override val historicalBytes: ArrayBuffer? = platform.historicalBytes?.let { ArrayBuffer.copy(it) }
   override val hiLayerResponse: ArrayBuffer? = platform.hiLayerResponse?.let { ArrayBuffer.copy(it) }
+  override val applicationData: ArrayBuffer? = applicationData?.let { ArrayBuffer.copy(it) }
   override val initialSelectedAid: String? = null
   override val isExtendedLengthApduSupported: Boolean by lazy { platform.isExtendedLengthApduSupported }
   override val maxTransceiveLength: Double by lazy { platform.maxTransceiveLength.toDouble() }

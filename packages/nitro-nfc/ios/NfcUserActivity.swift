@@ -1,0 +1,52 @@
+internal import CoreNFC
+public import Foundation
+
+/// Hands the NDEF messages of iOS background tag reading to `nitro-nfc`.
+///
+/// When a tag carries a universal link of the app, iOS offers to open the app and delivers the tag's
+/// NDEF message as a browsing-web `NSUserActivity` to the app's scene delegate. Forward those
+/// activities from your `SceneDelegate`:
+///
+/// ```swift
+/// import NitroNfc
+///
+/// final class SceneDelegate: NitroUISceneDelegate {
+///   override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+///     NfcUserActivity.handleLaunch(connectionOptions.userActivities)
+///     super.scene(scene, willConnectTo: session, options: connectionOptions)
+///   }
+///
+///   func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+///     NfcUserActivity.handle(userActivity)
+///   }
+/// }
+/// ```
+public enum NfcUserActivity {
+  /// Takes the user activities that launched the app, from `scene(_:willConnectTo:options:)`. The
+  /// NDEF message among them becomes `Nfc.getLaunchMessage()`.
+  public static func handleLaunch(_ userActivities: Set<NSUserActivity>) {
+    for activity in userActivities {
+      if let message = ndefMessage(of: activity) {
+        BackgroundNdefDispatcher.handleLaunch(message)
+        return
+      }
+    }
+  }
+
+  /// Takes a user activity that reached the running app, from `scene(_:continue:)`, and delivers its
+  /// NDEF message to `Nfc.addOnBackgroundNdefListener`.
+  ///
+  /// - Returns: Whether the activity carried an NDEF message.
+  @discardableResult
+  public static func handle(_ userActivity: NSUserActivity) -> Bool {
+    guard let message = ndefMessage(of: userActivity) else { return false }
+    BackgroundNdefDispatcher.handle(message)
+    return true
+  }
+
+  private static func ndefMessage(of activity: NSUserActivity) -> NFCNDEFMessage? {
+    guard activity.activityType == NSUserActivityTypeBrowsingWeb else { return nil }
+    let message = activity.ndefMessagePayload
+    return message.records.isEmpty ? nil : message
+  }
+}

@@ -1,29 +1,72 @@
+internal import CoreNFC
 internal import NitroModules
 
-/// A discovered tag on iOS. Not created until the CoreNFC session lands.
+/// A tag discovered by an iOS reader session. Technology handles are created on first access and
+/// cached, and they share one `TagConnection`, so connecting one closes the others.
 ///
-/// iOS phase TODO: wrap `NFCTag` and its session. Handle getters map the tag's case:
-/// `.iso7816` -> `HybridIsoDep`, `.miFare` -> `HybridNfcA` (plus `HybridMifareUltralight` for the
-/// Ultralight family), `.iso15693` -> `HybridNfcV`, `.feliCa` -> `HybridNfcF`; every case conforming to
-/// `NFCNDEFTag` -> `HybridNdef`. `NdefFormatable`, `NfcB`, `MifareClassic` and `NfcBarcode` stay `nil`.
+/// The handle getters run on the JavaScript thread only.
 final class HybridNfcTag: HybridNfcTagSpec {
-  var id: ArrayBuffer {
-    return ArrayBuffer.empty()
+  private let platform: PlatformTag
+  private let connection: TagConnection
+  private let ndefDiscovery: NdefDiscovery?
+
+  let id: ArrayBuffer
+  let technologies: [NfcTechnology]
+
+  /// - Parameters:
+  ///   - ndef: The NDEF state read on discovery, or `nil` when the tag offers no NDEF.
+  ///   - generation: The polling generation of `owner` that discovered the tag.
+  init(tag: PlatformTag, ndef: NdefDiscovery?, owner: HybridNfcReaderSession, generation: Int) throws {
+    self.platform = tag
+    self.connection = TagConnection(tag: tag, owner: owner, generation: generation)
+    self.ndefDiscovery = ndef
+    self.id = ArrayBuffer.copying(tag.identifier)
+    self.technologies = tag.technologies(hasNdef: ndef != nil)
+    try super.init()
   }
 
-  var technologies: [NfcTechnology] {
-    return []
+  private lazy var ndef: HybridNdef? = ndefDiscovery.flatMap { discovery in
+    try? HybridNdef(tag: platform.ndefTag, type: NdefTagType(platformTag: platform), discovery: discovery, connection: connection)
   }
 
-  func getNdef() throws -> (any HybridNdefSpec)? { return nil }
+  private lazy var isoDep: HybridIsoDep? = platform.isoDepTransport.flatMap { transport in
+    try? HybridIsoDep(transport: transport, connection: connection)
+  }
+
+  private lazy var nfcA: HybridNfcA? = {
+    guard case .miFare(let tag) = platform else { return nil }
+    return try? HybridNfcA(tag: tag, connection: connection)
+  }()
+
+  private lazy var nfcF: HybridNfcF? = {
+    guard case .feliCa(let tag) = platform else { return nil }
+    return try? HybridNfcF(tag: tag, connection: connection)
+  }()
+
+  private lazy var nfcV: HybridNfcV? = {
+    guard case .iso15693(let tag) = platform else { return nil }
+    return try? HybridNfcV(tag: tag, uid: platform.identifier, connection: connection)
+  }()
+
+  private lazy var mifareUltralight: HybridMifareUltralight? = {
+    guard case .miFare(let tag) = platform, tag.mifareFamily == .ultralight else { return nil }
+    return try? HybridMifareUltralight(tag: tag, connection: connection)
+  }()
+
+  func getNdef() throws -> (any HybridNdefSpec)? { return ndef }
+  func getIsoDep() throws -> (any HybridIsoDepSpec)? { return isoDep }
+  func getNfcA() throws -> (any HybridNfcASpec)? { return nfcA }
+  func getNfcF() throws -> (any HybridNfcFSpec)? { return nfcF }
+  func getNfcV() throws -> (any HybridNfcVSpec)? { return nfcV }
+  func getMifareUltralight() throws -> (any HybridMifareUltralightSpec)? { return mifareUltralight }
+
+  /// Android only.
   func getNdefFormatable() throws -> (any HybridNdefFormatableSpec)? { return nil }
-  func getIsoDep() throws -> (any HybridIsoDepSpec)? { return nil }
-  func getNfcA() throws -> (any HybridNfcASpec)? { return nil }
+  /// Android only: iOS has no raw ISO 14443-B access.
   func getNfcB() throws -> (any HybridNfcBSpec)? { return nil }
-  func getNfcF() throws -> (any HybridNfcFSpec)? { return nil }
-  func getNfcV() throws -> (any HybridNfcVSpec)? { return nil }
+  /// Android only: CoreNFC cannot read MIFARE Classic.
   func getMifareClassic() throws -> (any HybridMifareClassicSpec)? { return nil }
-  func getMifareUltralight() throws -> (any HybridMifareUltralightSpec)? { return nil }
+  /// Android only.
   func getNfcBarcode() throws -> (any HybridNfcBarcodeSpec)? { return nil }
 
   /// iOS has no equivalent of Android's `NfcAdapter.ignore`.

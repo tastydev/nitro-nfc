@@ -12,7 +12,10 @@ export * from '#nitro/MifareUltralight'
 @iOS({ language: 'swift', implementation: { className: 'HybridMifareUltralight' } })
 @Android({ language: 'kotlin', implementation: { className: 'HybridMifareUltralight' } })
 export declare class MifareUltralight extends NfcTransceiver {
-  /** The tag variant. */
+  /**
+   * The tag variant. Always `Unknown` on iOS, which cannot tell Ultralight C apart; use
+   * {@linkcode MifareUltralight.getVersion} there.
+   */
   readonly type: MifareUltralightType
   /**
    * The transceive timeout in milliseconds set with {@linkcode MifareUltralight.setTimeout}, or the
@@ -25,10 +28,16 @@ export declare class MifareUltralight extends NfcTransceiver {
   writePage(page: number, data: ArrayBuffer): Promise<void>
   /**
    * Reads `pageCount` pages starting at `firstPage` in one native call. Uses FAST_READ (0x3A) on
-   * tags whose GET_VERSION reports NTAG or Ultralight EV1, otherwise READ (0x30).
+   * tags whose GET_VERSION reports NTAG or Ultralight EV1, otherwise READ (0x30). On iOS, which
+   * cannot wake a tag that rejected GET_VERSION, it uses FAST_READ only after
+   * {@linkcode MifareUltralight.getVersion} identified such a tag on this handle.
    */
   readPageRange(firstPage: number, pageCount: number): Promise<ArrayBuffer>
-  /** Reads and decodes GET_VERSION (0x60). Rejects on tags without it, such as the original Ultralight. */
+  /**
+   * Reads and decodes GET_VERSION (0x60). Rejects on tags without it, such as the original Ultralight.
+   * iOS cannot wake a tag after a rejected command, so there the tag answers nothing more until it is
+   * discovered again, for example after `restartPolling()`.
+   */
   getVersion(): Promise<MifareUltralightVersion>
   /** Authenticates with a 4-byte password (PWD_AUTH, 0x1B) and returns the 2-byte PACK. */
   authenticatePassword(password: ArrayBuffer): Promise<ArrayBuffer>

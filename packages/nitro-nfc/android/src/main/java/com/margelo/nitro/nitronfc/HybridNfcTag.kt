@@ -46,7 +46,7 @@ class HybridNfcTag internal constructor(
 
   private val ndef by lazy { Ndef.get(tag)?.let { HybridNdef(it, connection) } }
   private val ndefFormatable by lazy { NdefFormatable.get(tag)?.let { HybridNdefFormatable(it, connection) } }
-  private val isoDep by lazy { IsoDep.get(tag)?.let { HybridIsoDep(it, connection) } }
+  private val isoDep by lazy { IsoDep.get(tag)?.let { HybridIsoDep(it, NfcB.get(tag)?.applicationData, connection) } }
   private val nfcA by lazy { NfcA.get(tag)?.let { HybridNfcA(it, connection) } }
   private val nfcB by lazy { NfcB.get(tag)?.let { HybridNfcB(it, connection) } }
   private val nfcF by lazy { NfcF.get(tag)?.let { HybridNfcF(it, connection) } }

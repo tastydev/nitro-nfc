@@ -8,7 +8,7 @@
 │  ├─ src/                TypeScript API; src/specs/*.nitro.ts are the Nitro specs
 │  ├─ cpp/                shared C++ HybridObjects (NDEF and MIFARE codecs)
 │  ├─ android/src/        Kotlin implementation
-│  ├─ ios/                Swift implementation (stubs for now)
+│  ├─ ios/                Swift implementation (CoreNFC)
 │  ├─ Package.swift       SwiftPM manifest that NitroUI evaluates from the app's .nitro/native
 │  └─ nitro.json          Nitrogen config ("environment": "bare")
 ├─ example/               NitroUI demo app that depends on nitro-nfc via workspace:*
@@ -32,6 +32,24 @@ bun install
 
 The root `postinstall` runs `nitro-ui prepare --root example`. It generates the Nitro bindings into `packages/nitro-nfc/nitrogen/generated` (gitignored) and links the module into the example app.
 
+### Per-machine example settings
+
+The example's native projects contain no signing team or personal app identifier. Each developer sets them in files that Git ignores.
+
+**iOS.** The Xcode project's `Project.xcconfig` includes `example/ios/Signing.local.xcconfig`:
+
+```sh
+cp example/ios/Signing.local.xcconfig.example example/ios/Signing.local.xcconfig
+```
+
+Set `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in that file, not in Xcode's Signing & Capabilities tab, which writes them into the shared project. NFC Tag Reading needs a paid Apple Developer team.
+
+**Android.** The app's `build.gradle.kts` reads `applicationId` from `example/android/local.properties` and falls back to `com.example.nitronfcexample`:
+
+```properties
+applicationId=com.yourname.NitroNfcExample
+```
+
 ## Everyday commands
 
 Run these from the repository root:
@@ -39,7 +57,7 @@ Run these from the repository root:
 | Command | What it does |
 |---|---|
 | `bun example android` | Build, install and launch the example on a connected Android device |
-| `bun example ios` | The same on iOS (macOS only) |
+| `bun example ios` | Build and launch the example on an iOS Simulator (macOS only). The Simulator has no NFC; run on an iPhone from Xcode |
 | `bun example start` | Start the dev server |
 | `bun specs` | Regenerate the Nitro bindings after changing `src/specs/*.nitro.ts` |
 | `bun run typecheck` | Regenerate the specs, then typecheck the package and the example |
@@ -57,7 +75,7 @@ Notes:
 | Kind | Location | Why |
 |---|---|---|
 | Pure byte codecs (NDEF, MIFARE value blocks and access bits) | `cpp/` (shared C++ HybridObjects) | Byte-identical on both platforms. No JNI or Swift bridge on synchronous calls. |
-| Radio sessions, tags and protocol loops | `android/` (Kotlin), later `ios/` (Swift) | The OS NFC stacks have no C or C++ API. |
+| Radio sessions, tags and protocol loops | `android/` (Kotlin), `ios/` (Swift) | The OS NFC stacks have no C or C++ API. |
 | Frames needed between commands (APDU chaining, FAST_READ, ISO 15693 and FeliCa framing) | Kotlin and Swift, on the NFC thread | Saves a JavaScript round trip per command. |
 
 ## Runtime lifetime on Android
@@ -71,20 +89,43 @@ When upgrading the SDK:
 2. Update the `catalog` and the peer ranges together.
 3. Switch to a public runtime-lifecycle hook if NitroUI has added one.
 
-## iOS phase
+## Runtime lifetime on iOS
 
-The Swift files in `ios/` compile against the generated specs but only stub the API. Each file lists its CoreNFC mapping. To finish iOS on physical iPhones:
+iOS has no counterpart of `RuntimeResources`. A reload replaces the JavaScript runtime and releases its HybridObjects, so the iOS code relies on object lifetime instead:
+- **Reader session.** The active session is held only weakly. Its `deinit` invalidates the CoreNFC session, which closes the sheet and frees the system reader for the next runtime.
+- **Static listener sets.** The background NDEF and I/O timing listeners of a destroyed runtime stay registered until their subscriptions are removed. nitro-core drops calls into a destroyed runtime and logs them.
 
-1. **Regenerate and check the stubs.** Run `bun run nitro-ui prepare --root example` with Xcode available, then fix any stub signature drift.
-2. **Edit `example/ios/`**, and document the same steps in the README for consumers:
-   - Add `NFCReaderUsageDescription` to `Info.plist`.
-   - Add the entitlement `com.apple.developer.nfc.readersession.formats = [NDEF, TAG]`.
-   - Add `com.apple.developer.nfc.readersession.iso7816.select-identifiers` (the AIDs the app selects) and `com.apple.developer.nfc.readersession.felica.systemcodes` if needed.
-   - For launch tags, add associated domains for the launch URI and forward `SceneDelegate.scene(_:continue:)` with `ndefMessagePayload`.
-3. **Implement the reader session.** Wrap `NFCTagReaderSession` in `HybridNfcReaderSession`, using a dedicated serial `DispatchQueue` and CoreNFC's async APIs.
-4. **Verify on a device:**
-   - FeliCa packets go without the length byte.
-   - Whether `NFCISO15693Tag.sendRequest` inserts the UID for addressed requests.
+## iOS implementation
+
+The Swift code in `ios/` mirrors the Kotlin code file by file: `TechnologyIo`, `TagConnection`, `ApduExchange`, `UltralightCommands`, `NfcVCommands` and the decoders are ports. It differs in these places:
+
+- **Queues.**
+  - JavaScript calls arrive on the main thread.
+  - `NfcIoQueue.io` is the serial radio queue, like `NfcIoExecutor`.
+  - `NfcIoQueue.session` receives the CoreNFC delegate callbacks and completion handlers. It never blocks.
+  - Work on the I/O queue turns each CoreNFC completion-handler call into a blocking call with `NfcIoQueue.blocking`. Completions arrive on the session queue, so this can't deadlock, and the protocol loops stay synchronous like the Kotlin ones.
+- **Two session kinds.** `PlatformReaderSession` wraps an `NFCTagReaderSession`, or an `NFCNDEFReaderSession` for `ndefOnly`. `PlatformTag` holds the CoreNFC tag of either.
+- **Discovery.** Before a tag is delivered, `NdefDiscovery` connects and reads the NDEF status and message, so `getNdef()` and `cachedMessage` behave as on Android. `skipNdefCheck` skips this step.
+- **Connections.** CoreNFC connects to one tag per session and has no per-technology connection or disconnect. `TagConnection` tracks the connected handle and connects the tag only when another tag is connected. There is no reconnect as on Android: CoreNFC ignores a connect to the connected tag, so a tag halted by a NAK stays silent until polling restarts. `restartPolling()` invalidates earlier tags, which then reject with `tag-lost`.
+- **ISO 15693.** `NFCISO15693Tag.sendRequest` sends flags, command and data verbatim, so the raw frames of `NfcVCommands` work unchanged. CoreNFC reports UIDs big-endian; `nitro-nfc` reverses them to Android's LSB-first order.
+- **Pre-checks.** `start()` rejects with a clear message when `NFCReaderUsageDescription` is missing. `NfcF` is left out of polling without FeliCa system codes in `Info.plist`, because iOS would refuse the whole session.
+
+### Device verification checklist
+
+The Simulator compiles the code but can't read tags. Check these on an iPhone after changing the iOS code:
+
+- NDEF read and write on an NTAG, in a tag session and in an `ndefOnly` session (with only the `TAG` entitlement).
+- `MifareUltralight`:
+  - `getVersion`, then `readPageRange` with FAST_READ.
+  - The WRITE ACK format.
+  - A NAK, such as GET_VERSION on an original Ultralight. CoreNFC can't wake the halted tag (connecting to the connected tag has no effect), so the error should point to `restartPolling()`. Check whether later commands fail with `tag-lost` or `io-failure`.
+- `IsoDep`: PPSE on a payment card, including `61xx` chaining. Also a DESFire card reached through `NFCMiFareTag`.
+- `NfcV`:
+  - `getSystemInfo` and `readBlocks`.
+  - An addressed `sendRequest`, which carries the LSB-first UID.
+- `NfcF`: responses come without the length byte.
+- Several tags at once, `restartPolling`, cancelling the sheet, and the 60 second timeout: each reports the right invalidation reason.
+- `Nfc.addOnIoTimingListener` events.
 
 ## Commits
 
