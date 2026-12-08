@@ -4,13 +4,14 @@
 [![CI](https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml/badge.svg)](https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/nitro-nfc)](https://github.com/tastydev/nitro-nfc/blob/master/LICENSE)
 
-NFC tag and card reading for [NitroUI](https://nitro-ui.com), built as a Nitro module. The feature set follows `react-native-nfc-manager` v4, with an API designed for Nitro:
+NFC tag and card reading for [NitroUI](https://nitro-ui.com), written from scratch as a Nitro module. It takes its inspiration from [`react-native-nfc-manager`](https://github.com/revtel/react-native-nfc-manager) and covers similar ground, from NDEF to IsoDep, NfcA/B/F/V and MIFARE. The API, the native code and the threading model are new, and built around what Nitro makes possible:
 
-- **Typed handles.** Sessions, tags and technologies are HybridObjects. There is no global request state.
-- **Bytes.** Data is passed as `ArrayBuffer`.
-- **Listeners.** Events use additive `addOn…Listener` subscriptions.
+- **Objects, not global state.** Reader sessions, tags and technology handles are typed HybridObjects that you hold and pass around. Nothing depends on a hidden "current request".
+- **Raw bytes.** Payloads, tag ids and frames are `ArrayBuffer`s.
+- **Subscriptions.** Every event is an `addOn…Listener` subscription with its own `remove()`, so several listeners can coexist.
 - **Synchronous where it's cheap.** Support checks, tag ids and technologies, cached NDEF, and the NDEF and MIFARE codecs return immediately.
-- **Radio I/O returns Promises.** It runs on one native NFC thread, and batch calls never return to JavaScript between commands.
+- **One native NFC thread.** Radio I/O returns Promises and runs on a dedicated native thread. Batch calls such as `transceiveMany` and `readPageRange` run every command natively, without a JavaScript round trip in between.
+- **Shared C++ codecs.** NDEF and MIFARE Classic encoding live in C++, so both platforms produce byte-identical results.
 
 | Platform | Status |
 |---|---|
@@ -61,6 +62,8 @@ The iOS implementation isn't there yet. The module builds, and the capability ch
 
 ## Quick start
 
+The recommended API is the `useNfcReaderSession` hook. It runs a reader session while `enabled` is true, hands every discovered tag to your callback, and stops the session when the component unmounts or `enabled` turns false:
+
 ```ts
 import { defaultNfcReaderSessionOptions, NdefCodec, useNfcReaderSession, withTechnology } from 'nitro-nfc'
 
@@ -72,14 +75,19 @@ useNfcReaderSession(defaultNfcReaderSessionOptions, async (tag) => {
 }, { enabled: isFocused })
 ```
 
-The one-shot flow, equivalent to v4's `requestTechnology` with `getTag`:
+The example app's [`NfcScreen.tsx`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/NfcScreen.tsx) shows the full pattern:
+- `useNfcAdapterState` enables scanning only while NFC is on.
+- `useNfcReaderSession` handles tag discovery.
+- `withTechnology` connects a handle for each read or write and closes it again.
+
+For a one-shot exchange, `withNfcTag` is the equivalent of `react-native-nfc-manager`'s `requestTechnology` with `getTag`. It scans for one matching tag, runs your callback, and stops the session afterwards, even when the callback throws. In UI code, prefer the hook:
 
 ```ts
 const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
   const isoDep = tag.getIsoDep()
   if (isoDep === undefined) throw new Error('Not a smart card')
   return withTechnology(isoDep, (card) => card.sendApdu({ cla: 0x00, ins: 0xa4, p1: 0x04, p2: 0x00, data, le: 256 }))
-}, { timeoutMs: 15000, technology: NfcTechnology.IsoDep })
+}, { timeoutMs: 5000, technology: NfcTechnology.IsoDep })
 ```
 
 ## API
