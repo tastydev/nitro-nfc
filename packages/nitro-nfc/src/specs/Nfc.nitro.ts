@@ -29,7 +29,8 @@ export declare class Nfc extends HybridObject {
    */
   static readonly isMifareClassicSupported: boolean
   /**
-   * Whether NFC is turned on. Always `true` on iOS, where NFC cannot be turned off.
+   * Whether NFC is turned on. On iOS, where NFC cannot be turned off, it equals
+   * {@linkcode Nfc.isSupported}.
    */
   static isEnabled(): boolean
   /**
@@ -76,8 +77,7 @@ export declare class Nfc extends HybridObject {
   /**
    * Adds a listener that receives an {@linkcode NfcIoTiming} for every radio operation of every
    * technology handle, measured natively. Timing is recorded only while a listener exists, so there is
-   * no cost otherwise. Events arrive asynchronously after each operation completes. Never fires on iOS
-   * yet.
+   * no cost otherwise. Events arrive asynchronously after each operation completes.
    */
   static addOnIoTimingListener(listener: (timing: NfcIoTiming) => void): ListenerSubscription
 }

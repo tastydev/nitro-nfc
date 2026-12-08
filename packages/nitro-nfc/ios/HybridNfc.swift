@@ -1,26 +1,12 @@
+internal import CoreNFC
 internal import NitroModules
-#if os(iOS)
-import CoreNFC
-#endif
 
-/// The `Nfc` root on iOS.
-///
-/// iOS phase TODO:
-/// - `getLaunchMessage()` / `addOnBackgroundNdefListener`: read `NSUserActivity.ndefMessagePayload`
-///   from background tag reading, forwarded by the app's `SceneDelegate.scene(_:continue:)`.
+/// The `Nfc` root on iOS. Every member is static.
 final class HybridNfc: HybridNfcSpec {
-  static var isSupported: Bool {
-    #if os(iOS)
-    return NFCTagReaderSession.readingAvailable
-    #else
-    return false
-    #endif
-  }
+  static let isSupported: Bool = NFCTagReaderSession.readingAvailable
 
   /// CoreNFC cannot read MIFARE Classic.
-  static var isMifareClassicSupported: Bool {
-    return false
-  }
+  static let isMifareClassicSupported = false
 
   /// NFC cannot be turned off on iOS.
   static func isEnabled() throws -> Bool {
@@ -45,7 +31,7 @@ final class HybridNfc: HybridNfcSpec {
   }
 
   static func getLaunchMessage() throws -> NdefMessage? {
-    return nil
+    return BackgroundNdefDispatcher.launchMessage()
   }
 
   /// iOS delivers only the launch message, never a tag.
@@ -53,16 +39,17 @@ final class HybridNfc: HybridNfcSpec {
     return nil
   }
 
-  static func clearLaunch() throws {}
+  static func clearLaunch() throws {
+    BackgroundNdefDispatcher.clearLaunch()
+  }
 
   static func addOnBackgroundNdefListener(
     listener: any Callback<(NdefMessage, (any HybridNfcTagSpec)?), Void>
   ) throws -> ListenerSubscription {
-    return ListenerSubscription(remove: .native {})
+    return BackgroundNdefDispatcher.addListener(listener)
   }
 
-  /// iOS phase TODO: time each CoreNFC command on the session queue, like the Android `IoTimingRecorder`.
   static func addOnIoTimingListener(listener: any Callback<(NfcIoTiming), Void>) throws -> ListenerSubscription {
-    return ListenerSubscription(remove: .native {})
+    return IoTimingRecorder.addListener(listener)
   }
 }

@@ -1,18 +1,38 @@
+internal import CoreNFC
 internal import NitroModules
 
-/// ISO 14443-3A access on iOS. iOS phase TODO: `transceive` maps to `NFCMiFareTag.sendMiFareCommand`;
-/// `atqa` and `sak` stay `nil` because CoreNFC does not expose them.
+/// ISO 14443-3A access through CoreNFC's `NFCMiFareTag.sendMiFareCommand`, which adds the CRC.
 final class HybridNfcA: HybridNfcASpec {
-  var technology: NfcTechnology { return .nfca }
-  var isConnected: Bool { return false }
-  var maxTransceiveLength: Double { return 0 }
-  var atqa: ArrayBuffer? { return nil }
-  var sak: Double? { return nil }
-  var timeout: Double { return 0 }
+  private let tag: any NFCMiFareTag
+  private let io: TechnologyIo
 
-  func connect() throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcA.connect") }
-  func close() throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcA.close") }
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> { throw NfcNotImplemented.error("NfcA.transceive") }
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> { throw NfcNotImplemented.error("NfcA.transceiveMany") }
-  func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcA.setTimeout") }
+  let technology: NfcTechnology = .nfca
+  /// CoreNFC does not expose ATQA or SAK.
+  let atqa: ArrayBuffer? = nil
+  let sak: Double? = nil
+  /// CoreNFC reports no limit; this is Android's NfcA limit.
+  let maxTransceiveLength: Double = 253
+
+  init(tag: any NFCMiFareTag, connection: TagConnection) throws {
+    self.tag = tag
+    self.io = TechnologyIo(.nfca, connection)
+    try super.init()
+  }
+
+  var isConnected: Bool { return io.isConnected }
+  var timeout: Double { return io.timeoutMs }
+
+  func connect() throws -> any Promise<Void> { return io.connect() }
+
+  func close() throws -> any Promise<Void> { return io.close() }
+
+  func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { return io.setTimeout(timeoutMs) }
+
+  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> {
+    return io.transceive(data) { [tag] frame in try tag.sendMiFareCommandBlocking(frame) }
+  }
+
+  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> {
+    return io.transceiveMany(commands) { [tag] frame in try tag.sendMiFareCommandBlocking(frame) }
+  }
 }

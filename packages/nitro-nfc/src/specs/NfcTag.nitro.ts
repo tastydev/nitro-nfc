@@ -26,6 +26,8 @@ export * from '#nitro/NfcTag'
 export declare class NfcTag extends HybridObject {
   /**
    * The tag identifier (UID, or IDm for FeliCa). Use `new Uint8Array(tag.id).toHex()` for hex.
+   * ISO 15693 UIDs are least significant byte first on both platforms, as they go over the air.
+   * Empty for tags from an iOS `ndefOnly` session.
    */
   readonly id: ArrayBuffer
   /**

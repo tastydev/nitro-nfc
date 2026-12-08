@@ -16,9 +16,14 @@ export declare class IsoDep extends NfcTransceiver {
   readonly historicalBytes?: ArrayBuffer
   /** The higher layer response of an ISO 14443-B card. `undefined` for type A and on iOS. */
   readonly hiLayerResponse?: ArrayBuffer
+  /** The application data from the ATQB of an ISO 14443-B card. `undefined` for type A. */
+  readonly applicationData?: ArrayBuffer
   /** The application iOS selected on discovery. iOS only; `undefined` on Android. */
   readonly initialSelectedAid?: string
-  /** Whether extended-length APDUs are supported. Cached after the first read. */
+  /**
+   * Whether extended-length APDUs are supported. Cached after the first read. On iOS, `true` for ISO 7816
+   * tags and `false` for DESFire and Plus cards reached through their MIFARE interface.
+   */
   readonly isExtendedLengthApduSupported: boolean
   /**
    * The transceive timeout in milliseconds set with {@linkcode IsoDep.setTimeout}, or the platform

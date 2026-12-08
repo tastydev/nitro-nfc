@@ -16,7 +16,7 @@ NFC tag and card reading for [NitroUI](https://nitro-ui.com), written from scrat
 | Platform | Status |
 |---|---|
 | Android | Implemented. Uses reader mode only (`NfcAdapter.enableReaderMode`). |
-| iOS | Stubs that throw `not-implemented`. CoreNFC support is planned. |
+| iOS | Implemented with CoreNFC (`NFCTagReaderSession`, or `NFCNDEFReaderSession` for NDEF-only sessions). |
 | Shared C++ | `NdefCodec` and `MifareClassicCodec`, identical on both platforms. |
 
 ## Requirements
@@ -33,7 +33,7 @@ The Android implementation uses SDK internals that can change between NitroUI mi
 bun add nitro-nfc
 ```
 
-Add it to your app's own `dependencies`. NitroUI links the native modules that the app declares directly, not transitive ones. Then run `bun install`. The app's `postinstall` (`nitro-ui prepare`) generates the bindings and links the module. Rebuild the app afterwards with `bun run android`.
+Add it to your app's own `dependencies`. NitroUI links the native modules that the app declares directly, not transitive ones. Then run `bun install`. The app's `postinstall` (`nitro-ui prepare`) generates the bindings and links the module. Rebuild the app afterwards: `bun run android`, or a build from Xcode for iOS.
 
 ### Android
 
@@ -58,7 +58,61 @@ The [example app's manifest](https://github.com/tastydev/nitro-nfc/blob/master/e
 
 ### iOS
 
-The iOS implementation isn't there yet. The module builds, and the capability checks answer (`Nfc.isSupported` reports CoreNFC availability), but reader sessions and tag I/O throw `not-implemented`. Until iOS support lands, gate NFC features by platform in cross-platform apps.
+NFC needs a physical iPhone. The Simulator builds the app, but `Nfc.isSupported` is `false` there. Make these changes in the app's own Xcode project (`ios/`):
+
+1. **Usage description.** Add `NFCReaderUsageDescription` to `Info.plist`. Without it, `start()` rejects with `not-supported`.
+2. **Entitlement.** Add the *Near Field Communication Tag Reading* capability, or an entitlements file with the `TAG` format:
+
+   ```xml
+   <key>com.apple.developer.nfc.readersession.formats</key>
+   <array>
+     <string>TAG</string>
+   </array>
+   ```
+
+   List only `TAG`. App Store Connect rejects the older `NDEF` value.
+3. **ISO 7816 application identifiers**, for `IsoDep`. iOS reports an ISO-DEP card only when it can select one of the AIDs listed under `com.apple.developer.nfc.readersession.iso7816.select-identifiers`. It also rejects a SELECT by name of any AID not on that list. Add `D2760000850101` to read NFC Forum Type 4 NDEF tags. A MIFARE DESFire or Plus card that matches no AID still gets an `IsoDep` handle, through its MIFARE interface. iOS refuses payment applications, such as the PPSE `2PAY.SYS.DDF01`, even when listed: they need Apple's separate `NFCPaymentTagReaderSession`, which `nitro-nfc` doesn't use. SELECT by file identifier (`P1` other than `04`) isn't checked.
+4. **FeliCa system codes**, for `NfcF`. List them under `com.apple.developer.nfc.readersession.felica.systemcodes`, such as `12FC` for NFC Forum Type 3 NDEF. Without them, sessions leave `NfcF` out of polling.
+
+```xml
+<key>NFCReaderUsageDescription</key>
+<string>Read and write NFC tags.</string>
+<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+<array>
+  <string>D2760000850101</string>
+</array>
+<key>com.apple.developer.nfc.readersession.felica.systemcodes</key>
+<array>
+  <string>12FC</string>
+</array>
+```
+
+An app that only reads and writes NDEF can skip steps 3 and 4 and set `ndefOnly: true` in its session options.
+
+To launch or reach the app from a tag outside a reader session (iOS background tag reading), the tag's first record must be a URI with one of the app's universal links:
+- Set up Associated Domains for that domain.
+- Forward the user activities from the app's `SceneDelegate`:
+
+```swift
+import NitroNfc
+import NitroUIRuntime
+import UIKit
+
+final class SceneDelegate: NitroUISceneDelegate {
+  override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+    NfcUserActivity.handleLaunch(connectionOptions.userActivities)
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    NfcUserActivity.handle(userActivity)
+  }
+}
+```
+
+`Nfc.getLaunchMessage()` and `Nfc.addOnBackgroundNdefListener` then receive the tag's NDEF message. iOS doesn't deliver the tag itself.
+
+The [example app's iOS project](https://github.com/tastydev/nitro-nfc/tree/master/example/ios/NitroUI) shows the full setup.
 
 ## Quick start
 
@@ -72,8 +126,12 @@ useNfcReaderSession(defaultNfcReaderSessionOptions, async (tag) => {
   for (const record of ndef?.cachedMessage?.records ?? []) {
     console.log(NdefCodec.parseTextRecord(record)?.text ?? NdefCodec.parseUriRecord(record))
   }
-}, { enabled: isFocused })
+}, { enabled: isScanning })
 ```
+
+On iOS, a running session shows the system scanning sheet, which covers the app until the session stops:
+- Enable the hook from a user action, such as a scan button, rather than screen focus. When the user cancels the sheet or it times out, the hook reports `error`. Turn `enabled` off then, or a later change of the options opens a new sheet.
+- iOS stops polling after each detection. Call the hook's `restartPolling()` to read the next tag in the same sheet, and `setAlertMessage()` to change the sheet's text.
 
 The example app's [`NfcScreen.tsx`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/NfcScreen.tsx) shows the full pattern:
 - `useNfcAdapterState` enables scanning only while NFC is on.
@@ -101,27 +159,30 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
   - `start()`, `stop(errorMessage?)`, `isActive`.
   - iOS controls: `restartPolling()`, `setAlertMessage()`.
   - Listeners: `addOnTagDiscoveredListener`, `addOnInvalidatedListener`.
-  - Options map to reader mode:
+  - Options map to Android reader mode and to the iOS reader session:
 
-    | Option | Android setting |
-    |---|---|
-    | `technologies` | `FLAG_READER_NFC_*` |
-    | `skipNdefCheck` | `FLAG_READER_SKIP_NDEF_CHECK`. Faster discovery, but tags then report no `Ndef`/`NdefFormatable`, so `getNdef()` returns `undefined`. |
-    | `playPlatformSounds` | `FLAG_READER_NO_PLATFORM_SOUNDS` |
-    | `presenceCheckDelayMs` | `EXTRA_READER_PRESENCE_CHECK_DELAY` |
+    | Option | Android | iOS |
+    |---|---|---|
+    | `technologies` | `FLAG_READER_NFC_*` | Polling: `NfcA`/`NfcB` → ISO 14443, `NfcV` → ISO 15693, `NfcF` → ISO 18092 (only with FeliCa system codes in `Info.plist`). `NfcBarcode` is ignored. |
+    | `skipNdefCheck` | `FLAG_READER_SKIP_NDEF_CHECK`. Faster discovery, but tags then report no `Ndef`/`NdefFormatable`, so `getNdef()` returns `undefined`. | Skips the NDEF status query and read that run before each tag is delivered, with the same effect. |
+    | `playPlatformSounds` | `FLAG_READER_NO_PLATFORM_SOUNDS` | Ignored. The sheet controls sound. |
+    | `presenceCheckDelayMs` | `EXTRA_READER_PRESENCE_CHECK_DELAY` | Ignored. |
+    | `alertMessage` | Ignored. | The text of the scanning sheet. |
+    | `ndefOnly` | Ignored. | Uses an `NFCNDEFReaderSession`. It reads and writes NDEF on every NFC Forum tag type without the AID and system-code lists, but its tags offer only `Ndef`, and their `id` is empty. |
 
     The options are fixed for the session's lifetime.
+  - On iOS a session also ends when the user cancels the sheet or after 60 seconds. `addOnInvalidatedListener` reports both.
   - Tags and handles from a session reject with `session-invalidated` after it stops.
 - **`NfcTag`**
-  - `id`, `technologies`, a cached handle getter per technology, and `ignoreUntilRemoved(debounceMs, onRemoved)` (Android). Android ignores one tag at a time, so a call on another tag replaces the earlier one, whose `onRemoved` never runs.
-  - For a hex id: `new Uint8Array(tag.id).toHex()`.
+  - `id`, `technologies`, a cached handle getter per technology, and `ignoreUntilRemoved(debounceMs, onRemoved)` (Android; `false` on iOS). Android ignores one tag at a time, so a call on another tag replaces the earlier one, whose `onRemoved` never runs.
+  - For a hex id: `new Uint8Array(tag.id).toHex()`. ISO 15693 UIDs are least significant byte first on both platforms, as they go over the air.
 - **Technology handles.** Every handle has `connect()` and `close()`. Connecting one closes the tag's other connected handle. Transceiver handles add `transceive`, `transceiveMany` and `maxTransceiveLength`. Handle-specific members:
 
   | Handle | Members |
   |---|---|
   | `Ndef` | `cachedMessage`, `readMessage`, `writeMessage`, `makeReadOnly` |
   | `NdefFormatable` | `format`, `formatReadOnly` |
-  | `IsoDep` | `sendApdu` (follows `61xx`/`6Cxx` natively) |
+  | `IsoDep` | `sendApdu` (follows `61xx`/`6Cxx` natively), `applicationData` (ATQB of type B cards) |
   | `NfcF` | `transceive` takes packets without the length byte on both platforms |
   | `NfcV` | `sendRequest`, `readBlocks`, `writeBlock`, `getSystemInfo` |
   | `MifareClassic` | sector and block math, `authenticateSector`, block and value operations, `readSector` |
@@ -129,6 +190,22 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
   | `NfcBarcode` | barcode type and bytes |
 
   `IsoDep`, `NfcA`, `NfcF`, `MifareClassic` and `MifareUltralight` also have `setTimeout(ms)` and `timeout`. The timeout is kept across reconnects.
+- **Handles on iOS.** CoreNFC connects to one tag at a time and reports each tag as one of four types:
+
+  | CoreNFC tag | Handles |
+  |---|---|
+  | ISO 7816 (one of the app's AIDs matched) | `IsoDep` |
+  | MIFARE (Ultralight, NTAG, DESFire, Plus, other ISO 14443-A) | `NfcA`; `MifareUltralight` for Ultralight and NTAG; `IsoDep` for DESFire and Plus |
+  | ISO 15693 | `NfcV` |
+  | FeliCa | `NfcF` |
+  | Any tag of an `ndefOnly` session | `Ndef` only |
+
+  Every type also offers `Ndef` when the tag holds NDEF data. `NdefFormatable`, `NfcB`, `MifareClassic` and `NfcBarcode` are Android only. Differences on iOS:
+  - `setTimeout` has no effect, because CoreNFC has no transceive timeout. `timeout` reads back the value that was set, or 0.
+  - Always `undefined`: `NfcA.atqa` and `sak`, `NfcF.manufacturer`, `NfcV.dsfId` and `responseFlags`, `IsoDep.hiLayerResponse`. `NfcV.getSystemInfo()` returns the DSFID.
+  - `MifareUltralight.type` is `Unknown`, because CoreNFC can't tell Ultralight C apart. `getVersion()` identifies NTAG and Ultralight EV1.
+  - iOS can't wake a tag after it rejected a command, such as GET_VERSION on an original Ultralight or a wrong `authenticatePassword`. The tag answers nothing more until it's discovered again, for example after `restartPolling()`. For the same reason, `readPageRange` doesn't probe with GET_VERSION on iOS: it uses FAST_READ only after `getVersion()` identified NTAG or Ultralight EV1 on that handle, and READ otherwise.
+  - `IsoDep.isExtendedLengthApduSupported` is `true` for ISO 7816 tags, and `false` for DESFire and Plus cards reached through their MIFARE interface.
 - **`NdefCodec`** (C++)
   - Record builders: empty, text, URI, MIME, external, absolute URI, Android Application Record, Smart Poster.
   - Parsers for text, URI and Smart Poster records.
@@ -136,7 +213,7 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
 - **`MifareClassicCodec`** (C++)
   - Value blocks.
   - Sector trailers. It refuses access conditions that lock a sector forever unless `allowPermanentLock` is set.
-- **Hooks and helpers:** `useNfcAdapterState`, `useNfcReaderSession`, `withNfcTag`, `withTechnology`, `getNfcErrorCode`, `defaultNfcReaderSessionOptions`.
+- **Hooks and helpers:** `useNfcAdapterState`, `useNfcReaderSession` (which also returns `restartPolling` and `setAlertMessage`), `withNfcTag`, `withTechnology`, `getNfcErrorCode`, `defaultNfcReaderSessionOptions`.
 - **Hex, Base64 and text.** Use the runtime's built-ins: `Uint8Array.prototype.toHex()`, `Uint8Array.fromHex()`, `toBase64()`, `TextEncoder` and `TextDecoder`.
 
 ## Measuring transceive times
@@ -163,7 +240,7 @@ console.log(`round trip ${(performance.now() - startedAt).toFixed(2)} ms`)
 subscription.remove()
 ```
 
-Events are posted to the JavaScript thread after the operation finishes. They can arrive just after the awaited promise resolves.
+Events are posted to the JavaScript thread after the operation finishes. They can arrive just after the awaited promise resolves. On iOS each frame is one CoreNFC command, timed from the call until CoreNFC completes it.
 
 The example app's **Run transceive benchmark** ([`runTransceiveBenchmark.ts`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/runTransceiveBenchmark.ts)) sends the same read-only frame N times, once one by one with `transceive` and once batched with `transceiveMany`, and shows both timings side by side.
 
@@ -183,8 +260,7 @@ Every error message starts with `[nitro-nfc:<code>]`. `getNfcErrorCode(error)` r
 | `session-active` | Another reader session is running. |
 | `session-invalidated` | The session behind this tag or handle has stopped. |
 | `not-enabled` | NFC is turned off. |
-| `not-supported` | The device or platform can't do this. |
-| `not-implemented` | The iOS stubs. |
+| `not-supported` | The device or platform can't do this, or the iOS app lacks the NFC entitlement or an `Info.plist` entry. |
 | `timeout` | `withNfcTag` found no tag in time. |
 
 ## Example app
@@ -195,6 +271,8 @@ Every error message starts with `[nitro-nfc:<code>]`. `getNfcErrorCode(error)` r
 bun install
 bun example android
 ```
+
+For iOS, copy `example/ios/Signing.local.xcconfig.example` to `Signing.local.xcconfig` and set your signing team and a bundle identifier there. NFC Tag Reading needs a paid Apple Developer team. Run `bun example start` to serve the JavaScript, then open `example/ios/NitroUI.xcodeproj` in Xcode and run on an iPhone. `bun example ios` builds for the Simulator, which has no NFC.
 
 ## Contributing
 

@@ -1,19 +1,49 @@
+internal import CoreNFC
+internal import Foundation
 internal import NitroModules
 
-/// FeliCa access on iOS. iOS phase TODO: `transceive` maps to `NFCFeliCaTag.sendFeliCaCommand`, which
-/// already takes packets without the length byte. Verify that on a device. `systemCode` comes from
-/// `currentSystemCode`; `manufacturer` stays `nil`.
+/// FeliCa access through CoreNFC's `NFCFeliCaTag`. `sendFeliCaCommand` adds the length byte and CRC
+/// itself, so packets cross the API without the length byte, as on Android.
 final class HybridNfcF: HybridNfcFSpec {
-  var technology: NfcTechnology { return .nfcf }
-  var isConnected: Bool { return false }
-  var maxTransceiveLength: Double { return 0 }
-  var systemCode: ArrayBuffer { return ArrayBuffer.empty() }
-  var manufacturer: ArrayBuffer? { return nil }
-  var timeout: Double { return 0 }
+  private static let maxPacketLength = 254
 
-  func connect() throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcF.connect") }
-  func close() throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcF.close") }
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> { throw NfcNotImplemented.error("NfcF.transceive") }
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> { throw NfcNotImplemented.error("NfcF.transceiveMany") }
-  func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { throw NfcNotImplemented.error("NfcF.setTimeout") }
+  private let tag: any NFCFeliCaTag
+  private let io: TechnologyIo
+
+  let technology: NfcTechnology = .nfcf
+  let systemCode: ArrayBuffer
+  /// CoreNFC does not expose the PMm.
+  let manufacturer: ArrayBuffer? = nil
+  let maxTransceiveLength = Double(maxPacketLength)
+
+  init(tag: any NFCFeliCaTag, connection: TagConnection) throws {
+    self.tag = tag
+    self.io = TechnologyIo(.nfcf, connection)
+    self.systemCode = ArrayBuffer.copying(tag.currentSystemCode)
+    try super.init()
+  }
+
+  var isConnected: Bool { return io.isConnected }
+  var timeout: Double { return io.timeoutMs }
+
+  func connect() throws -> any Promise<Void> { return io.connect() }
+
+  func close() throws -> any Promise<Void> { return io.close() }
+
+  func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { return io.setTimeout(timeoutMs) }
+
+  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> {
+    return io.transceive(data) { [tag] packet in try Self.send(packet, tag) }
+  }
+
+  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> {
+    return io.transceiveMany(commands) { [tag] packet in try Self.send(packet, tag) }
+  }
+
+  private static func send(_ packet: Data, _ tag: any NFCFeliCaTag) throws -> Data {
+    guard !packet.isEmpty, packet.count <= maxPacketLength else {
+      throw NfcError(.invalidArgument, "A FeliCa packet must be 1 to \(maxPacketLength) bytes.")
+    }
+    return try tag.sendFeliCaCommandBlocking(packet)
+  }
 }

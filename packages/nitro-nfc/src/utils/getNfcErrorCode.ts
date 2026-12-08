@@ -12,7 +12,6 @@ const errorCodes: ReadonlySet<string> = new Set<NfcErrorCode>([
   'session-invalidated',
   'not-enabled',
   'not-supported',
-  'not-implemented',
   'timeout',
 ])
 const codePattern = /\[nitro-nfc:([a-z-]+)\]/

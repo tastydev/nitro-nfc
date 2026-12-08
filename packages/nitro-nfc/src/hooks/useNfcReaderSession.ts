@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Nfc } from '../specs/Nfc.nitro'
+import type { NfcReaderSession } from '../specs/NfcReaderSession.nitro'
 import type { NfcTag } from '../specs/NfcTag.nitro'
 import type { NfcReaderSessionOptions } from '../types/NfcReaderSessionOptions'
 
@@ -7,7 +8,10 @@ import type { NfcReaderSessionOptions } from '../types/NfcReaderSessionOptions'
  * Controls {@linkcode useNfcReaderSession}.
  */
 export interface UseNfcReaderSessionConfig {
-  /** Whether the session runs. Set it from screen focus or a scan toggle. */
+  /**
+   * Whether the session runs. Set it from screen focus or a scan toggle. On iOS the scanning sheet
+   * covers the app, so start it from a user action such as a scan button.
+   */
   enabled: boolean
 }
 
@@ -19,6 +23,17 @@ export interface NfcReaderSessionStatus {
   isActive: boolean
   /** Why the session failed to start or ended, or `undefined`. */
   error: Error | undefined
+  /**
+   * Continues scanning for another tag. iOS stops polling after each detection, so call it once a
+   * tag is handled to read the next one in the same sheet. Tags discovered earlier become invalid.
+   * Does nothing on Android or while no session runs. See {@linkcode NfcReaderSession.restartPolling}.
+   */
+  restartPolling: () => void
+  /**
+   * Updates the text of the iOS scanning sheet. Does nothing on Android or while no session runs.
+   * See {@linkcode NfcReaderSession.setAlertMessage}.
+   */
+  setAlertMessage: (message: string) => void
 }
 
 function toError(error: unknown): Error {
@@ -38,6 +53,7 @@ export function useNfcReaderSession(
   const [error, setError] = useState<Error | undefined>(undefined)
   const onTagRef = useRef(onTag)
   const optionsRef = useRef(options)
+  const sessionRef = useRef<NfcReaderSession | undefined>(undefined)
   const optionsKey = JSON.stringify(options)
 
   useEffect(() => {
@@ -49,6 +65,7 @@ export function useNfcReaderSession(
   useEffect(() => {
     if (!config.enabled) return undefined
     const session = Nfc.createReaderSession(optionsRef.current)
+    sessionRef.current = session
     let isCurrent = true
     const tagSubscription = session.addOnTagDiscoveredListener((tag) => onTagRef.current(tag))
     const invalidatedSubscription = session.addOnInvalidatedListener((_reason, message) => {
@@ -69,6 +86,7 @@ export function useNfcReaderSession(
     )
     return () => {
       isCurrent = false
+      if (sessionRef.current === session) sessionRef.current = undefined
       tagSubscription.remove()
       invalidatedSubscription.remove()
       session.stop()
@@ -76,5 +94,12 @@ export function useNfcReaderSession(
     }
   }, [config.enabled, optionsKey])
 
-  return { isActive, error }
+  const restartPolling = useCallback(() => {
+    if (sessionRef.current?.isActive === true) sessionRef.current.restartPolling()
+  }, [])
+  const setAlertMessage = useCallback((message: string) => {
+    sessionRef.current?.setAlertMessage(message)
+  }, [])
+
+  return { isActive, error, restartPolling, setAlertMessage }
 }
