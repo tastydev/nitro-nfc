@@ -18,8 +18,12 @@ function HomeScreen() {
   return (
     <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
       <Image image={logo} layout={{ width: 176, height: 80, marginBottom: 16 }} />
-      <Text fontSize={28} color={colorScheme === 'dark' ? 'white' : 'black'}>NitroUI</Text>
-      <Text color={0x666666ff} layout={{ marginTop: 8 }}>Edit src/App.tsx to get started.</Text>
+      <Text fontSize={28} color={colorScheme === 'dark' ? 'white' : 'black'}>
+        NitroUI
+      </Text>
+      <Text color={0x666666ff} layout={{ marginTop: 8 }}>
+        Edit src/App.tsx to get started.
+      </Text>
     </View>
   )
 }
@@ -52,9 +56,21 @@ export function App() {
   return (
     <NavigationContainer>
       <Tab.Navigator>
-        <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'house' }, android: homeIcon }) }} />
-        <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'safari' }, android: exploreIcon }) }} />
-        <Tab.Screen name="NFC" component={NfcScreen} options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'wave.3.right' }, android: nfcIcon }) }} />
+        <Tab.Screen
+          name="Home"
+          component={HomeScreen}
+          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'house' }, android: homeIcon }) }}
+        />
+        <Tab.Screen
+          name="Explore"
+          component={ExploreScreen}
+          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'safari' }, android: exploreIcon }) }}
+        />
+        <Tab.Screen
+          name="NFC"
+          component={NfcScreen}
+          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'wave.3.right' }, android: nfcIcon }) }}
+        />
       </Tab.Navigator>
     </NavigationContainer>
   )
