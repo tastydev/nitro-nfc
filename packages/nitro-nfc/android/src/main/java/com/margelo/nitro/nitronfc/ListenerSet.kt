@@ -9,7 +9,7 @@ import com.margelo.nitro.core.RuntimeResources
  *
  * JavaScript listeners belong to the runtime that added them. A reload or a finished Activity closes
  * that runtime without running React cleanups, so [close] then drops every listener. This relies on
- * the SDK-internal `RuntimeResources`; see "Runtime lifetime on Android" in the module README.
+ * the SDK-internal `RuntimeResources`; see "Runtime lifetime on Android" in CONTRIBUTING.md.
  *
  * A set holds either JavaScript listeners, added with [add], or native ones, added with
  * [addRemovable], never both: [close] would drop the native listeners with the runtime.
