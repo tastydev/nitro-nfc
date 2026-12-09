@@ -1,8 +1,12 @@
 {
   "name": "nitro-nfc",
   "version": "0.0.0",
-  "description": "NFC tag and card reading for NitroUI (NDEF, IsoDep, MIFARE, NfcA/B/F/V), built as a Nitro module.",
+  "description": "Read and write NFC tags and cards in NitroUI (NDEF, IsoDep, MIFARE, NfcA/B/F/V), built as a Nitro module.",
   "license": "MIT",
+  "author": {
+    "name": "Alessandro Lion",
+    "url": "https://github.com/tastydev"
+  },
   "type": "module",
   "keywords": [
     "nitro-ui",
@@ -12,7 +16,11 @@
     "ndef",
     "mifare",
     "iso-dep",
-    "felica"
+    "felica",
+    "rfid",
+    "corenfc",
+    "android",
+    "ios"
   ],
   "repository": {
     "type": "git",
