@@ -1,8 +1,13 @@
-# nitro-nfc
+<!-- The banner and links are absolute URLs because scripts/prepack.ts ships this README to npm. -->
+<p align="center">
+  <img src="https://github.com/tastydev/nitro-nfc/raw/master/.github/assets/banner.jpeg" alt="nitro-nfc: fully typed NFC for NitroUI">
+</p>
 
-[![npm](https://img.shields.io/npm/v/nitro-nfc)](https://www.npmjs.com/package/nitro-nfc)
-[![CI](https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml/badge.svg)](https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml)
-[![license](https://img.shields.io/npm/l/nitro-nfc)](https://github.com/tastydev/nitro-nfc/blob/master/LICENSE)
+<p align="center">
+  <a href="https://www.npmjs.com/package/nitro-nfc"><img src="https://img.shields.io/npm/v/nitro-nfc" alt="npm"></a>
+  <a href="https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml"><img src="https://github.com/tastydev/nitro-nfc/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/tastydev/nitro-nfc/blob/master/LICENSE"><img src="https://img.shields.io/npm/l/nitro-nfc" alt="license"></a>
+</p>
 
 NFC tag and card reading for [NitroUI](https://nitro-ui.com), written from scratch as a Nitro module. It takes its inspiration from [`react-native-nfc-manager`](https://github.com/revtel/react-native-nfc-manager) and covers similar ground, from NDEF to IsoDep, NfcA/B/F/V and MIFARE. The API, the native code and the threading model are new, and built around what Nitro makes possible:
 
@@ -277,6 +282,10 @@ For iOS, copy `example/ios/Signing.local.xcconfig.example` to `Signing.local.xcc
 ## Contributing
 
 The repository layout, development setup and release process are in [CONTRIBUTING.md](https://github.com/tastydev/nitro-nfc/blob/master/CONTRIBUTING.md).
+
+## Author
+
+nitro-nfc is written and maintained by Alessandro Lion ([@tastydev](https://github.com/tastydev)).
 
 ## License
 
