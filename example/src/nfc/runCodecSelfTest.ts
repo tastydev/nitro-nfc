@@ -1,8 +1,19 @@
 import { MifareClassicCodec, NdefCodec, NdefSmartPosterAction, type NdefMessage } from 'nitro-nfc'
 
+/** Which shared C++ codec a check exercises. */
+export type SelfTestCodec = 'NDEF' | 'Classic'
+
 interface SelfTestCase {
   name: string
+  codec: SelfTestCodec
   run: () => boolean
+}
+
+/** The outcome of one self-test check. */
+export interface SelfTestResult {
+  name: string
+  codec: SelfTestCodec
+  passed: boolean
 }
 
 const hex = (buffer: ArrayBuffer) => new Uint8Array(buffer).toHex()
@@ -11,18 +22,21 @@ const bytes = (value: string) => Uint8Array.fromHex(value).buffer
 const cases: SelfTestCase[] = [
   {
     name: 'Text record encodes per NFC Forum',
+    codec: 'NDEF',
     run: () =>
       hex(NdefCodec.encodeMessage({ records: [NdefCodec.createTextRecord('hello', 'en')] })) ===
       'd101085402656e68656c6c6f',
   },
   {
     name: 'URI record abbreviates https://www.',
+    codec: 'NDEF',
     run: () =>
       hex(NdefCodec.encodeMessage({ records: [NdefCodec.createUriRecord('https://www.example.com')] })) ===
       'd1010c55026578616d706c652e636f6d',
   },
   {
     name: 'Android Application Record encodes as android.com:pkg',
+    codec: 'NDEF',
     run: () =>
       hex(
         NdefCodec.encodeMessage({ records: [NdefCodec.createAndroidApplicationRecord('com.example.nitronfcexample')] }),
@@ -30,6 +44,7 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'Message round-trips through decode',
+    codec: 'NDEF',
     run: () => {
       const encoded = NdefCodec.encodeMessage({
         records: [NdefCodec.createTextRecord('Grüße', 'de'), NdefCodec.createUriRecord('tel:+4912345')],
@@ -42,6 +57,7 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'UTF-16 text record decodes',
+    codec: 'NDEF',
     run: () => {
       // Status 0x82: UTF-16, language "en"; then a big-endian BOM and "hi".
       const record = { ...NdefCodec.createTextRecord('', 'en'), payload: bytes('82656efeff00680069') }
@@ -50,6 +66,7 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'Smart Poster round-trips',
+    codec: 'NDEF',
     run: () => {
       const record = NdefCodec.createSmartPosterRecord({
         uri: 'https://nitronfc.example/nfc',
@@ -69,6 +86,7 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'Long records use the 4-byte length',
+    codec: 'NDEF',
     run: () => {
       const payload = new Uint8Array(300).fill(0x41).buffer
       const encoded = NdefCodec.encodeMessage({ records: [NdefCodec.createMimeRecord('text/plain', payload)] })
@@ -79,14 +97,17 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'Value block encodes 100 at address 4',
+    codec: 'Classic',
     run: () => hex(MifareClassicCodec.encodeValueBlock(100, 4)) === '640000009bffffff6400000004fb04fb',
   },
   {
     name: 'Value block decodes negative values',
+    codec: 'Classic',
     run: () => MifareClassicCodec.decodeValueBlock(MifareClassicCodec.encodeValueBlock(-42, 9))?.value === -42,
   },
   {
     name: 'Transport sector trailer encodes FF0780',
+    codec: 'Classic',
     run: () => {
       const trailer = MifareClassicCodec.encodeSectorTrailer(
         {
@@ -102,6 +123,7 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'Irreversible trailer is refused',
+    codec: 'Classic',
     run: () => {
       try {
         MifareClassicCodec.encodeSectorTrailer(
@@ -121,38 +143,44 @@ const cases: SelfTestCase[] = [
   },
   {
     name: 'Corrupt access bits are rejected',
+    codec: 'Classic',
     run: () => MifareClassicCodec.decodeSectorTrailer(bytes('ffffffffffffff07ff69ffffffffffff')) === undefined,
   },
 ]
 
 /**
- * Runs the codec vectors and, when given a message read by Android, checks that the shared C++
- * decoder reads its encoding back the same way. Returns one log line per check.
+ * Runs the codec vectors and, when given a message the platform read from a tag, checks that the shared C++
+ * decoder reads its encoding back the same way.
  */
-export function runCodecSelfTest(androidMessage: NdefMessage | undefined): string[] {
-  const lines = cases.map((testCase) => {
+export function runCodecSelfTest(platformMessage: NdefMessage | undefined): SelfTestResult[] {
+  const results: SelfTestResult[] = cases.map((testCase) => {
     let passed = false
     try {
       passed = testCase.run()
     } catch {
       passed = false
     }
-    return `${passed ? 'PASS' : 'FAIL'} ${testCase.name}`
+    return { name: testCase.name, codec: testCase.codec, passed }
   })
-  if (androidMessage !== undefined) {
-    const decoded = NdefCodec.decodeMessage(NdefCodec.encodeMessage(androidMessage))
-    const matches =
-      decoded.records.length === androidMessage.records.length &&
-      decoded.records.every((record, index) => {
-        const original = androidMessage.records[index]
-        return (
-          original !== undefined &&
-          record.tnf === original.tnf &&
-          record.type === original.type &&
-          hex(record.payload) === hex(original.payload)
-        )
-      })
-    lines.push(`${matches ? 'PASS' : 'FAIL'} C++ codec matches the tag's Android-read message`)
+  if (platformMessage !== undefined) {
+    let matches = false
+    try {
+      const decoded = NdefCodec.decodeMessage(NdefCodec.encodeMessage(platformMessage))
+      matches =
+        decoded.records.length === platformMessage.records.length &&
+        decoded.records.every((record, index) => {
+          const original = platformMessage.records[index]
+          return (
+            original !== undefined &&
+            record.tnf === original.tnf &&
+            record.type === original.type &&
+            hex(record.payload) === hex(original.payload)
+          )
+        })
+    } catch {
+      matches = false
+    }
+    results.push({ name: "C++ codec matches the tag's platform-read message", codec: 'NDEF', passed: matches })
   }
-  return lines
+  return results
 }

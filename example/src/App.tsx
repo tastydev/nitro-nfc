@@ -1,77 +1,76 @@
-import { useMemo } from 'react'
-import { Linking, Platform } from 'nitro-ui-core'
-import { isLiquidGlassSupported, LiquidGlassView } from 'nitro-ui-glass'
-import { createBottomTabNavigator, NavigationContainer } from 'nitro-ui-navigation'
-import { Image, TapGestureRecognizer, Text, useColorScheme, View } from 'nitro-ui-renderer'
-import exploreIcon from './assets/icons/explore.svg'
-import homeIcon from './assets/icons/home.svg'
-import nfcIcon from './assets/icons/nfc.svg'
-import logo from './assets/logo.svg'
-import { NfcScreen } from './nfc/NfcScreen'
+import { Platform } from 'nitro-ui-core'
+import { createBottomTabNavigator, createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
+import { NfcDemoProvider } from './demo/NfcDemoProvider'
+import type { ScanRoutes, TabRoutes } from './navigation'
+import { ActivityScreen } from './screens/ActivityScreen'
+import { LabScreen } from './screens/LabScreen'
+import { ReaderOptionsScreen } from './screens/ReaderOptionsScreen'
+import { ScanScreen } from './screens/ScanScreen'
+import { TagInspectorScreen } from './screens/TagInspectorScreen'
+import { WriteScreen } from './screens/WriteScreen'
+import { ApiLensProvider } from './ui/ApiLens'
+import { icons } from './ui/Icon'
 
-const Tab = createBottomTabNavigator()
-// Android and iOS before 26 have no glass, so buttons get a plain background there.
-const buttonBackground = isLiquidGlassSupported ? undefined : 'rgba(120, 120, 128, 0.16)'
+const Tab = createBottomTabNavigator<TabRoutes>()
+const ScanStack = createStackNavigator<ScanRoutes>()
 
-function HomeScreen() {
-  const colorScheme = useColorScheme()
+/** Scanning, with the tag inspector pushed on top and the reader options as a sheet. */
+function ScanTab() {
   return (
-    <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Image image={logo} layout={{ width: 176, height: 80, marginBottom: 16 }} />
-      <Text fontSize={28} color={colorScheme === 'dark' ? 'white' : 'black'}>
-        NitroUI
-      </Text>
-      <Text color={0x666666ff} layout={{ marginTop: 8 }}>
-        Edit src/App.tsx to get started.
-      </Text>
-    </View>
-  )
-}
-
-function ExploreScreen() {
-  const colorScheme = useColorScheme()
-  const openDocs = useMemo(() => {
-    const gesture = new TapGestureRecognizer()
-    gesture.onTap = () => {
-      Linking.openURL('https://nitro-ui.com').catch(console.error)
-    }
-    return [gesture]
-  }, [])
-  return (
-    <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Text color={0x666666ff}>Add screens in src/App.tsx.</Text>
-      <LiquidGlassView
-        interactive
-        style={{ cornerRadius: 22, background: buttonBackground }}
-        layout={{ marginTop: 16, paddingVertical: 12, paddingHorizontal: 20 }}
-        gestureRecognizers={openDocs}
-      >
-        <Text color={colorScheme === 'dark' ? 'white' : 'black'}>Read the docs</Text>
-      </LiquidGlassView>
-    </View>
+    <ScanStack.Navigator screenOptions={{ headerShown: false }}>
+      <ScanStack.Screen name="Scan" component={ScanScreen} />
+      <ScanStack.Screen name="TagInspector" component={TagInspectorScreen} options={{ title: 'Tag' }} />
+      <ScanStack.Screen
+        name="ReaderOptions"
+        component={ReaderOptionsScreen}
+        // A page sheet on iOS and a bottom sheet on Android, which opens at full height here.
+        options={{
+          title: 'Reader options',
+          presentation: 'modal',
+          sheetGrabberVisible: true,
+          sheetInitialDetentIndex: 'last',
+        }}
+      />
+    </ScanStack.Navigator>
   )
 }
 
 export function App() {
   return (
-    <NavigationContainer>
-      <Tab.Navigator>
-        <Tab.Screen
-          name="Home"
-          component={HomeScreen}
-          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'house' }, android: homeIcon }) }}
-        />
-        <Tab.Screen
-          name="Explore"
-          component={ExploreScreen}
-          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'safari' }, android: exploreIcon }) }}
-        />
-        <Tab.Screen
-          name="NFC"
-          component={NfcScreen}
-          options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'wave.3.right' }, android: nfcIcon }) }}
-        />
-      </Tab.Navigator>
-    </NavigationContainer>
+    <ApiLensProvider>
+      <NfcDemoProvider>
+        <NavigationContainer>
+          <Tab.Navigator>
+            <Tab.Screen
+              name="ScanTab"
+              component={ScanTab}
+              options={{
+                title: 'Scan',
+                tabBarIcon: Platform.select({ ios: { sfSymbol: 'wave.3.right' }, android: icons.scan }),
+              }}
+            />
+            <Tab.Screen
+              name="Write"
+              component={WriteScreen}
+              options={{
+                tabBarIcon: Platform.select({ ios: { sfSymbol: 'square.and.pencil' }, android: icons.write }),
+              }}
+            />
+            <Tab.Screen
+              name="Lab"
+              component={LabScreen}
+              options={{ tabBarIcon: Platform.select({ ios: { sfSymbol: 'flask' }, android: icons.lab }) }}
+            />
+            <Tab.Screen
+              name="Activity"
+              component={ActivityScreen}
+              options={{
+                tabBarIcon: Platform.select({ ios: { sfSymbol: 'waveform.path.ecg' }, android: icons.activity }),
+              }}
+            />
+          </Tab.Navigator>
+        </NavigationContainer>
+      </NfcDemoProvider>
+    </ApiLensProvider>
   )
 }
