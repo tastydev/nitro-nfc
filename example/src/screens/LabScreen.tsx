@@ -3,7 +3,7 @@ import { View, type ColorValue } from 'nitro-ui-renderer'
 import { useActivity, useNfcDemo } from '../demo/NfcDemoProvider'
 import { isIOS } from '../demo/readerSettings'
 import { runCodecSelfTest, type SelfTestResult } from '../nfc/runCodecSelfTest'
-import type { BenchmarkResult } from '../nfc/runTransceiveBenchmark'
+import type { BenchmarkResult, TimingStats } from '../nfc/runTransceiveBenchmark'
 import { colors } from '../theme'
 import { ApiLabel } from '../ui/ApiLens'
 import { Button, Card, LegendItem, Pressable, Segmented, Switch } from '../ui/controls'
@@ -151,6 +151,86 @@ function Bar({
   )
 }
 
+const milliseconds = (value: number | undefined) => (value === undefined ? 'n/a' : `${value.toFixed(2)} ms`)
+const spread = (timing: TimingStats | undefined) =>
+  timing === undefined ? undefined : `${timing.minimum.toFixed(2)}–${timing.maximum.toFixed(2)}`
+
+interface TimingCell {
+  value: number | undefined
+  /** A second line under the value, such as the min–max range. */
+  note?: string
+}
+
+function TimingValue({ cell }: { cell: TimingCell }) {
+  return (
+    <View layout={{ flex: 1, gap: 1 }}>
+      <Line fontSize={13}>{milliseconds(cell.value)}</Line>
+      {cell.note === undefined ? null : (
+        <Line fontSize={11} color={colors.textSubtle}>
+          {cell.note}
+        </Line>
+      )}
+    </View>
+  )
+}
+
+/** The average time of one APDU or frame, sent one by one and in a batch, with the min–max range of each. */
+function PerExchangeTable({ result }: { result: BenchmarkResult }) {
+  const perBatchFrame = (total: number | undefined) => (total === undefined ? undefined : total / result.iterations)
+  const rows: { label: string; oneByOne: TimingCell; batched: TimingCell }[] = [
+    {
+      label: 'JS round trip',
+      oneByOne: { value: result.roundTrip?.average, note: spread(result.roundTrip) },
+      batched: { value: perBatchFrame(result.batchTotalMs), note: 'whole batch ÷ n' },
+    },
+    {
+      label: 'Radio',
+      oneByOne: { value: result.sequentialRadio?.average, note: spread(result.sequentialRadio) },
+      batched: { value: result.batchRadio?.average, note: spread(result.batchRadio) },
+    },
+    {
+      label: 'NFC thread',
+      oneByOne: { value: result.sequentialThread?.average, note: spread(result.sequentialThread) },
+      batched: { value: perBatchFrame(result.batchThreadMs), note: 'whole batch ÷ n' },
+    },
+    {
+      label: 'Queued',
+      oneByOne: { value: result.sequentialQueue?.average, note: spread(result.sequentialQueue) },
+      batched: { value: result.batchQueuedMs, note: 'once per batch' },
+    },
+  ]
+  return (
+    <View layout={{ gap: 6 }}>
+      <View
+        layout={{ paddingVertical: 10, paddingHorizontal: 12, gap: 8 }}
+        style={{ cornerRadius: 12, background: colors.sunken }}
+      >
+        <View layout={{ flexDirection: 'row', gap: 8 }}>
+          <Line fontSize={13} fontWeight="semibold" layout={{ width: 96 }}>
+            {`Per ${result.unit}`}
+          </Line>
+          <Line fontSize={12} color={colors.textMuted} layout={{ flex: 1 }}>
+            one by one
+          </Line>
+          <Line fontSize={12} color={colors.textMuted} layout={{ flex: 1 }}>
+            batched
+          </Line>
+        </View>
+        {rows.map((row) => (
+          <View key={row.label} layout={{ flexDirection: 'row', gap: 8 }}>
+            <Line fontSize={13} color={colors.textMuted} layout={{ width: 96 }}>
+              {row.label}
+            </Line>
+            <TimingValue cell={row.oneByOne} />
+            <TimingValue cell={row.batched} />
+          </View>
+        ))}
+      </View>
+      <ApiLabel>NfcIoTiming: frameDurationsMs · durationMs · queuedMs</ApiLabel>
+    </View>
+  )
+}
+
 function BenchmarkResults({ result }: { result: BenchmarkResult }) {
   const sequentialRadio = Math.min(result.sequentialRadioMs, result.sequentialTotalMs)
   const batchRadio = Math.min(result.batchRadioMs, result.batchTotalMs)
@@ -176,6 +256,7 @@ function BenchmarkResults({ result }: { result: BenchmarkResult }) {
         <LegendItem color={colors.inactiveDot} label="Radio" />
         <LegendItem color={colors.code} label="JS ↔ native overhead" />
       </View>
+      <PerExchangeTable result={result} />
       <View layout={{ paddingTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View
           layout={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }}
@@ -185,7 +266,7 @@ function BenchmarkResults({ result }: { result: BenchmarkResult }) {
           {`${result.savedPercent >= 0 ? '−' : '+'}${Math.abs(result.savedPercent).toFixed(0)}%`}
         </Line>
         <Paragraph fontSize={14} lineHeight={20} color={colors.textSoft} layout={{ flex: 1 }}>
-          {`Batching saved ${result.savedMs.toFixed(0)} ms, about ${result.overheadPerCallMs.toFixed(2)} ms per call.`}
+          {`Batching saved ${result.savedMs.toFixed(0)} ms, about ${result.overheadPerCallMs.toFixed(2)} ms per ${result.unit}.`}
         </Paragraph>
       </View>
     </>

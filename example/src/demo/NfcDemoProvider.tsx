@@ -310,7 +310,12 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
       run: (tag) => runTransceiveBenchmark(tag, iterations),
       done: (result) => ({
         title: `Benchmarked ${result.targetName} ×${result.iterations}`,
-        detail: `one by one ${result.sequentialTotalMs.toFixed(1)} ms · batched ${result.batchTotalMs.toFixed(1)} ms · saved ${result.savedPercent.toFixed(0)}%`,
+        detail: [
+          `per ${result.unit}: ${result.roundTrip?.average.toFixed(2) ?? 'n/a'} ms one by one`,
+          `${(result.batchTotalMs / result.iterations).toFixed(2)} ms batched`,
+          `radio ${result.sequentialRadio?.average.toFixed(2) ?? 'n/a'} ms`,
+          `saved ${result.savedPercent.toFixed(0)}%`,
+        ].join(' · '),
       }),
     })
     setBenchmark((previous) => ({ result: outcome.ok ? outcome.value : previous.result, isRunning: false }))

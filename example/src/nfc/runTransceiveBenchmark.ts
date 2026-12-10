@@ -3,6 +3,8 @@ import { spacedHex } from './tagInfo'
 
 interface BenchmarkTarget {
   name: string
+  /** What one exchange is called: an APDU for ISO-DEP cards, a frame otherwise. */
+  unit: 'APDU' | 'frame'
   transceiver: NfcTransceiver
   /** A harmless read-only command the tag answers. */
   frame: ArrayBuffer
@@ -15,14 +17,20 @@ function findTarget(tag: NfcTag): BenchmarkTarget | undefined {
   const isoDep = tag.getIsoDep()
   // SELECT the master file by file identifier; every ISO 7816 card answers with a status word. iOS checks only
   // SELECT by application name against the Info.plist, so this works on both platforms.
-  if (isoDep !== undefined) return { name: 'IsoDep SELECT MF', transceiver: isoDep, frame: bytes('00a4000c023f00') }
+  if (isoDep !== undefined) {
+    return { name: 'IsoDep SELECT MF', unit: 'APDU', transceiver: isoDep, frame: bytes('00a4000c023f00') }
+  }
   const ultralight = tag.getMifareUltralight()
-  if (ultralight !== undefined) return { name: 'Ultralight READ page 0', transceiver: ultralight, frame: bytes('3000') }
+  if (ultralight !== undefined) {
+    return { name: 'Ultralight READ page 0', unit: 'frame', transceiver: ultralight, frame: bytes('3000') }
+  }
   const nfcV = tag.getNfcV()
-  if (nfcV !== undefined) return { name: 'ISO 15693 READ block 0', transceiver: nfcV, frame: bytes('022000') }
+  if (nfcV !== undefined)
+    return { name: 'ISO 15693 READ block 0', unit: 'frame', transceiver: nfcV, frame: bytes('022000') }
   const nfcF = tag.getNfcF()
   // FeliCa polling for any system code, without the length byte.
-  if (nfcF !== undefined) return { name: 'FeliCa polling', transceiver: nfcF, frame: bytes('00ffff0100') }
+  if (nfcF !== undefined)
+    return { name: 'FeliCa polling', unit: 'frame', transceiver: nfcF, frame: bytes('00ffff0100') }
   return undefined
 }
 
@@ -34,6 +42,19 @@ export function describeBenchmarkTarget(tag: NfcTag): string | undefined {
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 const average = (values: number[]) => (values.length === 0 ? 0 : sum(values) / values.length)
 
+/** The average, minimum and maximum of a set of timings, in milliseconds. */
+export interface TimingStats {
+  average: number
+  minimum: number
+  maximum: number
+}
+
+/** `undefined` when nothing was measured, such as when no timing event arrived. */
+function stats(values: number[]): TimingStats | undefined {
+  if (values.length === 0) return undefined
+  return { average: average(values), minimum: Math.min(...values), maximum: Math.max(...values) }
+}
+
 /** Lets timing events posted after the last await reach JavaScript. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
 
@@ -43,6 +64,8 @@ export interface BenchmarkResult {
   targetName: string
   /** The frame as spaced hex, such as `30 00`. */
   frameHex: string
+  /** What one exchange is called: an APDU for ISO-DEP cards, a frame otherwise. */
+  unit: 'APDU' | 'frame'
   iterations: number
   /** JavaScript time for all `transceive` calls one by one. */
   sequentialTotalMs: number
@@ -52,6 +75,20 @@ export interface BenchmarkResult {
   batchTotalMs: number
   /** Radio time of the batched frames. */
   batchRadioMs: number
+  /** JavaScript round trip of each `transceive` call. */
+  roundTrip: TimingStats | undefined
+  /** Radio time of each frame sent one by one. */
+  sequentialRadio: TimingStats | undefined
+  /** How long each `transceive` call waited before the NFC thread started it. */
+  sequentialQueue: TimingStats | undefined
+  /** How long each `transceive` call ran on the NFC thread: radio time plus native processing. */
+  sequentialThread: TimingStats | undefined
+  /** Radio time of each batched frame. */
+  batchRadio: TimingStats | undefined
+  /** How long the `transceiveMany` call waited before the NFC thread started it. */
+  batchQueuedMs: number | undefined
+  /** How long the `transceiveMany` call ran on the NFC thread, for all frames. */
+  batchThreadMs: number | undefined
   /** Average JavaScript ↔ native cost of one `transceive` call: its round trip minus its radio time. */
   overheadPerCallMs: number
   savedMs: number
@@ -84,9 +121,8 @@ export async function runTransceiveBenchmark(tag: NfcTag, iterations: number): P
         roundTrips.push(performance.now() - startedAt)
       }
       await settle()
-      const sequentialRadio = timings
-        .filter((timing) => timing.operation === 'transceive')
-        .flatMap((timing) => timing.frameDurationsMs)
+      const sequentialTimings = timings.filter((timing) => timing.operation === 'transceive')
+      const sequentialRadio = sequentialTimings.flatMap((timing) => timing.frameDurationsMs)
       timings.length = 0
 
       const batchStartedAt = performance.now()
@@ -100,11 +136,19 @@ export async function runTransceiveBenchmark(tag: NfcTag, iterations: number): P
       return {
         targetName: target.name,
         frameHex: spacedHex(target.frame),
+        unit: target.unit,
         iterations,
         sequentialTotalMs,
         sequentialRadioMs: sum(sequentialRadio),
         batchTotalMs,
         batchRadioMs: sum(batch?.frameDurationsMs ?? []),
+        roundTrip: stats(roundTrips),
+        sequentialRadio: stats(sequentialRadio),
+        sequentialQueue: stats(sequentialTimings.map((timing) => timing.queuedMs)),
+        sequentialThread: stats(sequentialTimings.map((timing) => timing.durationMs)),
+        batchRadio: stats(batch?.frameDurationsMs ?? []),
+        batchQueuedMs: batch?.queuedMs,
+        batchThreadMs: batch?.durationMs,
         overheadPerCallMs: average(roundTrips) - average(sequentialRadio),
         savedMs,
         savedPercent: sequentialTotalMs === 0 ? 0 : (savedMs / sequentialTotalMs) * 100,
