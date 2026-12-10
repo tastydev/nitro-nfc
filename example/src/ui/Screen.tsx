@@ -1,9 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Platform } from 'nitro-ui-core'
 import {
   Keyboard,
   ScrollView,
   ScrollViewContent,
+  TapGestureRecognizer,
   useKeyboardInset,
   useSafeAreaInsets,
   View,
@@ -11,51 +12,18 @@ import {
 } from 'nitro-ui-renderer'
 import { colors, screenPadding } from '../theme'
 import { useApiLens } from './ApiLens'
-import { IconButton, Pressable } from './controls'
+import { IconButton } from './controls'
 import { Line } from './Typography'
 
-// On iOS a single-line TextInput's Return key does nothing, and NitroUI offers no return key or dismiss mode,
-// so pages close the keyboard themselves there. Android's keyboard has its own key to hide it.
-const closesKeyboardItself = Platform.OS === 'ios'
-const KEYBOARD_BAR_HEIGHT = 44
+// On iOS a single-line TextInput's Return key does nothing, and NitroUI offers no return key type or keyboard
+// dismiss mode, so pages close the keyboard with Keyboard.dismiss() on the gestures iOS users expect: a tap outside
+// the field and a downward drag. Android's keyboard has its own key to hide it.
+const closesKeyboardOnGestures = Platform.OS === 'ios'
 /** How far a downward drag must move the content before it closes the keyboard, in points. */
 const DISMISS_DRAG_DISTANCE = 12
 
 function closeKeyboard() {
   Keyboard.dismiss().catch(() => undefined)
-}
-
-/** A bar on top of the keyboard with a Done button, like the toolbars iOS apps put above it. */
-function KeyboardDoneBar({ bottom }: { bottom: number }) {
-  return (
-    <View
-      layout={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom,
-        height: KEYBOARD_BAR_HEIGHT,
-        paddingHorizontal: screenPadding,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-      }}
-      style={{ background: colors.raised }}
-    >
-      <View
-        layout={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }}
-        style={{ background: colors.raisedBorder }}
-      />
-      <Pressable
-        onPress={closeKeyboard}
-        layout={{ height: KEYBOARD_BAR_HEIGHT, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}
-      >
-        <Line fontSize={16} fontWeight="semibold" color={colors.accentText}>
-          Done
-        </Line>
-      </Pressable>
-    </View>
-  )
 }
 
 interface ScreenProps {
@@ -68,20 +36,31 @@ interface ScreenProps {
 
 /**
  * A scrolling page that pads for the safe area itself, including the tab bar and the keyboard, so iOS must not
- * add the insets again. On iOS, while the keyboard is open, a Done bar sits on top of it and dragging the page down
- * closes it.
+ * add the insets again. On iOS, a tap on the page or a downward drag closes an open keyboard.
  */
 export function Screen({ children, gap = 14, topPadding = 12, background = colors.background }: ScreenProps) {
   const insets = useSafeAreaInsets()
   const keyboardInset = useKeyboardInset()
-  const showsDoneBar = closesKeyboardItself && keyboardInset > 0
+  const isKeyboardOpen = keyboardInset > 0
+
+  // The tap only begins while the keyboard is open, so otherwise every tap reaches the page as before.
+  const isKeyboardOpenRef = useRef(isKeyboardOpen)
+  useEffect(() => {
+    isKeyboardOpenRef.current = isKeyboardOpen
+  })
+  const dismissTap = useMemo(() => {
+    const tap = new TapGestureRecognizer()
+    tap.gestureRecognizerShouldBegin = () => isKeyboardOpenRef.current
+    tap.onTap = closeKeyboard
+    return [tap]
+  }, [])
 
   // The furthest the content has scrolled since the keyboard opened. UIKit may scroll it up to reveal the focused
   // field, so only scrolling back down from there counts as the user dragging the page down.
   const scrollPeak = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (!showsDoneBar) scrollPeak.current = undefined
-  }, [showsDoneBar])
+    if (!isKeyboardOpen) scrollPeak.current = undefined
+  }, [isKeyboardOpen])
   const closeOnDragDown = (event: ScrollEvent) => {
     const offset = event.contentOffset.y
     const peak = scrollPeak.current
@@ -94,27 +73,25 @@ export function Screen({ children, gap = 14, topPadding = 12, background = color
   }
 
   return (
-    <View layout={{ flex: 1 }} style={{ background }}>
-      <ScrollView
-        layout={{ flex: 1 }}
-        style={{ background }}
-        contentInsetAdjustmentBehavior="never"
-        onScroll={showsDoneBar ? closeOnDragDown : undefined}
+    <ScrollView
+      layout={{ flex: 1 }}
+      style={{ background }}
+      contentInsetAdjustmentBehavior="never"
+      gestureRecognizers={closesKeyboardOnGestures ? dismissTap : undefined}
+      onScroll={closesKeyboardOnGestures && isKeyboardOpen ? closeOnDragDown : undefined}
+    >
+      <ScrollViewContent
+        layout={{
+          paddingTop: insets.top + topPadding,
+          paddingBottom: insets.bottom + keyboardInset + 24,
+          paddingLeft: insets.left + screenPadding,
+          paddingRight: insets.right + screenPadding,
+          gap,
+        }}
       >
-        <ScrollViewContent
-          layout={{
-            paddingTop: insets.top + topPadding,
-            paddingBottom: insets.bottom + keyboardInset + 24 + (showsDoneBar ? KEYBOARD_BAR_HEIGHT : 0),
-            paddingLeft: insets.left + screenPadding,
-            paddingRight: insets.right + screenPadding,
-            gap,
-          }}
-        >
-          {children}
-        </ScrollViewContent>
-      </ScrollView>
-      {showsDoneBar ? <KeyboardDoneBar bottom={insets.bottom + keyboardInset} /> : null}
-    </View>
+        {children}
+      </ScrollViewContent>
+    </ScrollView>
   )
 }
 
