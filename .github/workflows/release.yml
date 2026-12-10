@@ -1,25 +1,29 @@
 name: Release
 
 # A pushed v* tag (created by `bun release`) publishes that version to npm.
-# Running the workflow manually does every step but publishes with --dry-run.
+# Running the workflow manually runs the same steps, but the last one is `npm publish --dry-run`.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
+# Releases queue behind each other. A group keeps only one pending run and cancels an older one, so
+# manual runs get their own group and can't cancel a queued release.
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing (OIDC) and provenance
 
 jobs:
-  publish:
-    name: Publish to npm
+  # Runs the repository's tooling (Bun, Biome, TypeScript, nitrogen) without npm credentials: no npm
+  # environment and no OIDC token. Hands the packed tarball to the publish job.
+  verify:
+    name: Check and pack
     runs-on: ubuntu-latest
-    environment: npm
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       # Actions are pinned to full commit SHAs; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,23 +37,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-          # No dependency cache in the publishing job, so a poisoned cache can't reach a release.
+          # No dependency cache in the release workflow, so a poisoned cache can't reach a release.
           package-manager-cache: false
-
-      # Trusted publishing needs npm 11.5.1 or later. Pinned like the actions above.
-      - name: Update npm
-        run: npm install --global npm@12.2.3
 
       - name: Install
         run: bun install --frozen-lockfile --ignore-scripts
 
+      - name: Read the package version
+        id: package
+        run: echo "version=$(node -p "require('./packages/nitro-nfc/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Check the tag matches the package version
         if: github.event_name == 'push'
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
         run: |
-          version=$(node -p "require('./packages/nitro-nfc/package.json').version")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match packages/nitro-nfc version $version"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match packages/nitro-nfc version $VERSION"
             exit 1
           fi
 
@@ -62,16 +66,76 @@ jobs:
       - name: Pack and check package contents
         run: bun run check:package
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: .release/nitro-nfc-*.tgz
+          # .release is a dot directory, which upload-artifact skips by default.
+          include-hidden-files: true
+          if-no-files-found: error
+          # Long enough to re-run a failed publish job; overwrite lets "Re-run all jobs" upload again.
+          retention-days: 7
+          overwrite: true
+
+  # The only job that can publish. It runs no repository code: it downloads the tarball, checks that
+  # it is the tagged version of nitro-nfc, and publishes it. publish-dry-run runs the same steps.
+  publish:
+    name: Publish to npm
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    env:
+      TAG: ${{ github.ref_name }}
+    steps: &publish-steps
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # Trusted publishing needs npm 11.5.1 or later. Pinned like the actions above.
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      # Verifies the artifact's digest against the upload.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: .release
+
       - name: Publish
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
           # Only used for the very first publish, before the trusted publisher is configured on npmjs.com.
           # npm prefers OIDC when it is available. Delete this secret once trusted publishing works.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          version=$(node -p "require('./packages/nitro-nfc/package.json').version")
+          version="${TAG#v}"
+          tarball=".release/nitro-nfc-$version.tgz"
+          # The verify job checked this too, but this job must not depend on what ran there.
+          packed=$(tar -xzOf "$tarball" package/package.json | jq -r '.name + "@" + .version')
+          if [ "$packed" != "nitro-nfc@$version" ]; then
+            echo "::error::$tarball contains $packed, not nitro-nfc@$version"
+            exit 1
+          fi
           dist_tag=latest
           case "$version" in *-*) dist_tag=next ;; esac
-          flags="--provenance --access public --tag $dist_tag"
-          if [ "$DRY_RUN" = "true" ]; then flags="$flags --dry-run"; fi
-          npm publish ".release/nitro-nfc-$version.tgz" $flags
+          dry_run=
+          if [ "$DRY_RUN" = true ]; then dry_run=--dry-run; fi
+          npm publish "$tarball" --provenance --access public --tag "$dist_tag" $dry_run
+
+  # What a manual run tests: the publish job's steps, through the YAML alias, but without the npm
+  # environment or an OIDC token, so npm only reports what it would publish. A manual run has no tag,
+  # so TAG is built from the package version.
+  publish-dry-run:
+    name: Publish dry run
+    needs: verify
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      TAG: v${{ needs.verify.outputs.version }}
+      DRY_RUN: true
+    steps: *publish-steps
