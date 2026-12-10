@@ -138,10 +138,11 @@ On iOS, a running session shows the system scanning sheet, which covers the app 
 - Enable the hook from a user action, such as a scan button, rather than screen focus. When the user cancels the sheet or it times out, the hook reports `error`. Turn `enabled` off then, or a later change of the options opens a new sheet.
 - iOS stops polling after each detection. Call the hook's `restartPolling()` to read the next tag in the same sheet, and `setAlertMessage()` to change the sheet's text.
 
-The example app's [`NfcScreen.tsx`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/NfcScreen.tsx) shows the full pattern:
+The example app's [`NfcDemoProvider.tsx`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/demo/NfcDemoProvider.tsx) shows the full pattern:
 - `useNfcAdapterState` enables scanning only while NFC is on.
 - `useNfcReaderSession` handles tag discovery.
-- `withTechnology` connects a handle for each read or write and closes it again.
+- On iOS each action scans its own tag with `withNfcTag`. On Android it runs on the last tag while the reader stays armed.
+- `withTechnology` connects a handle for each read or write and closes it again ([`tagTools.ts`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/tagTools.ts)).
 
 For a one-shot exchange, `withNfcTag` is the equivalent of `react-native-nfc-manager`'s `requestTechnology` with `getTag`. It scans for one matching tag, runs your callback, and stops the session afterwards, even when the callback throws. In UI code, prefer the hook:
 
@@ -247,7 +248,7 @@ subscription.remove()
 
 Events are posted to the JavaScript thread after the operation finishes. They can arrive just after the awaited promise resolves. On iOS each frame is one CoreNFC command, timed from the call until CoreNFC completes it.
 
-The example app's **Run transceive benchmark** ([`runTransceiveBenchmark.ts`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/runTransceiveBenchmark.ts)) sends the same read-only frame N times, once one by one with `transceive` and once batched with `transceiveMany`, and shows both timings side by side.
+The example app's **Batching benchmark** in its Lab tab ([`runTransceiveBenchmark.ts`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/nfc/runTransceiveBenchmark.ts)) sends the same read-only frame N times, once one by one with `transceive` and once batched with `transceiveMany`, and shows both timings side by side.
 
 ## Errors
 
@@ -270,7 +271,7 @@ Every error message starts with `[nitro-nfc:<code>]`. `getNfcErrorCode(error)` r
 
 ## Example app
 
-[`example/`](https://github.com/tastydev/nitro-nfc/tree/master/example) is a NitroUI app that exercises the whole API: tag discovery, NDEF, the codec self-test and the transceive benchmark. To run it from a clone:
+[`example/`](https://github.com/tastydev/nitro-nfc/tree/master/example) is a NitroUI app that exercises the whole API. Its Scan, Write, Lab and Activity tabs cover tag discovery, a tag inspector with the tools its technologies allow, NDEF encoding and writing, the codec self-test, the transceive benchmark and I/O timings. Its API lens labels each control with the `nitro-nfc` call behind it. To run it from a clone:
 
 ```sh
 bun install

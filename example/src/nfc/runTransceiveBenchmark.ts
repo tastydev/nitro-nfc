@@ -1,4 +1,5 @@
 import { Nfc, withTechnology, type NfcIoTiming, type NfcTag, type NfcTransceiver } from 'nitro-nfc'
+import { spacedHex } from './tagInfo'
 
 interface BenchmarkTarget {
   name: string
@@ -25,28 +26,48 @@ function findTarget(tag: NfcTag): BenchmarkTarget | undefined {
   return undefined
 }
 
-function stats(values: number[]): string {
-  if (values.length === 0) return 'n/a'
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length
-  const minimum = Math.min(...values)
-  const maximum = Math.max(...values)
-  return `avg ${average.toFixed(2)} ms (min ${minimum.toFixed(2)}, max ${maximum.toFixed(2)})`
+/** The command the benchmark would send to this tag, such as `Ultralight READ page 0`, or `undefined` without one. */
+export function describeBenchmarkTarget(tag: NfcTag): string | undefined {
+  return findTarget(tag)?.name
 }
 
-const average = (values: number[]) =>
-  values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+const average = (values: number[]) => (values.length === 0 ? 0 : sum(values) / values.length)
 
 /** Lets timing events posted after the last await reach JavaScript. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
+
+/** The timings of one benchmark run, in milliseconds. */
+export interface BenchmarkResult {
+  /** The command that was sent, such as `Ultralight READ page 0`. */
+  targetName: string
+  /** The frame as spaced hex, such as `30 00`. */
+  frameHex: string
+  iterations: number
+  /** JavaScript time for all `transceive` calls one by one. */
+  sequentialTotalMs: number
+  /** Radio time of those calls, from `Nfc.addOnIoTimingListener`. */
+  sequentialRadioMs: number
+  /** JavaScript time of the one `transceiveMany` call. */
+  batchTotalMs: number
+  /** Radio time of the batched frames. */
+  batchRadioMs: number
+  /** Average JavaScript ↔ native cost of one `transceive` call: its round trip minus its radio time. */
+  overheadPerCallMs: number
+  savedMs: number
+  /** `savedMs` as a share of `sequentialTotalMs`, from 0 to 100. */
+  savedPercent: number
+}
 
 /**
  * Measures the same frame sent `iterations` times one by one with `transceive`, then once batched with
  * `transceiveMany`. Compares the JavaScript round trip with the native radio time from
  * `Nfc.addOnIoTimingListener`, so the difference is the JavaScript ↔ native overhead batching removes.
+ * Rejects when the tag offers no technology with raw transceive.
  */
-export async function runTransceiveBenchmark(tag: NfcTag, iterations: number): Promise<string[]> {
+export async function runTransceiveBenchmark(tag: NfcTag, iterations: number): Promise<BenchmarkResult> {
   const target = findTarget(tag)
-  if (target === undefined) return ['No raw transceive technology to benchmark on this tag.']
+  if (target === undefined) throw new Error('No raw transceive technology to benchmark on this tag.')
   const timings: NfcIoTiming[] = []
   const subscription = Nfc.addOnIoTimingListener((timing) => timings.push(timing))
   try {
@@ -66,31 +87,28 @@ export async function runTransceiveBenchmark(tag: NfcTag, iterations: number): P
       const sequentialRadio = timings
         .filter((timing) => timing.operation === 'transceive')
         .flatMap((timing) => timing.frameDurationsMs)
-      const sequentialQueue = timings
-        .filter((timing) => timing.operation === 'transceive')
-        .map((timing) => timing.queuedMs)
       timings.length = 0
 
       const batchStartedAt = performance.now()
       await transceiver.transceiveMany(Array.from({ length: iterations }, () => target.frame))
-      const batchTotal = performance.now() - batchStartedAt
+      const batchTotalMs = performance.now() - batchStartedAt
       await settle()
       const batch = timings.find((timing) => timing.operation === 'transceiveMany')
-      const batchRadio = batch?.frameDurationsMs ?? []
 
-      const sequentialTotal = roundTrips.reduce((sum, value) => sum + value, 0)
-      const overhead = average(roundTrips) - average(sequentialRadio)
-      const saved = sequentialTotal - batchTotal
-      return [
-        `  ${target.name} ×${iterations}`,
-        `  transceive one by one: total ${sequentialTotal.toFixed(1)} ms`,
-        `    JS round trip ${stats(roundTrips)}`,
-        `    radio ${stats(sequentialRadio)}, queued ${stats(sequentialQueue)}`,
-        `    JS ↔ native overhead ≈ ${overhead.toFixed(2)} ms per call`,
-        `  transceiveMany batch: total ${batchTotal.toFixed(1)} ms (${(batchTotal / iterations).toFixed(2)} ms per frame)`,
-        `    radio ${stats(batchRadio)}, on NFC thread ${batch === undefined ? 'n/a' : `${batch.durationMs.toFixed(1)} ms`}`,
-        `  Batching saved ${saved.toFixed(1)} ms (${((saved / sequentialTotal) * 100).toFixed(0)}%)`,
-      ]
+      const sequentialTotalMs = sum(roundTrips)
+      const savedMs = sequentialTotalMs - batchTotalMs
+      return {
+        targetName: target.name,
+        frameHex: spacedHex(target.frame),
+        iterations,
+        sequentialTotalMs,
+        sequentialRadioMs: sum(sequentialRadio),
+        batchTotalMs,
+        batchRadioMs: sum(batch?.frameDurationsMs ?? []),
+        overheadPerCallMs: average(roundTrips) - average(sequentialRadio),
+        savedMs,
+        savedPercent: sequentialTotalMs === 0 ? 0 : (savedMs / sequentialTotalMs) * 100,
+      }
     })
   } finally {
     subscription.remove()
