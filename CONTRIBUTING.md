@@ -14,6 +14,7 @@
 ├─ example/               NitroUI demo app that depends on nitro-nfc via workspace:*
 │  ├─ src/                app code
 │  └─ ios/ android/       permanent native host projects
+├─ fuzz/                  libFuzzer harness for the shared C++ codecs
 └─ scripts/               prepack and package checks
 ```
 
@@ -63,6 +64,7 @@ Run these from the repository root:
 | `bun run typecheck` | Regenerate the specs, then typecheck the package and the example |
 | `bun run lint` | Biome lint and format check (`bun run lint:fix` applies fixes) |
 | `bun run check:package` | Pack the package into `.release/` and check the tarball contents |
+| `bash fuzz/run.sh [seconds]` | Fuzz the shared C++ codecs with AddressSanitizer and UndefinedBehaviorSanitizer (default 60 s). Needs LLVM clang with libFuzzer, as on Linux; CI runs it on every pull request |
 | `bun run nitro-ui <command> --root example` | Any other NitroUI CLI command for the example, e.g. `upgrade --json` |
 
 Notes:

@@ -39,3 +39,39 @@ jobs:
 
       - name: Check package contents
         run: bun run check:package
+
+  # The shared C++ decoders parse bytes read from tags; fuzz them with sanitizers on every change.
+  fuzz:
+    name: Fuzz the C++ codecs
+    # Pinned rather than ubuntu-latest, because the clang packages below are versioned.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Ubuntu ships libFuzzer and the sanitizer runtimes separately from clang.
+      - name: Install clang and libFuzzer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang-18 libclang-rt-18-dev
+
+      - name: Fuzz for 60 seconds
+        env:
+          CXX: clang++-18
+        run: bash fuzz/run.sh 60
+
+      # libFuzzer prints only inputs up to 256 bytes, and a rerun explores other inputs, so keep the
+      # failing input. Replay it with `fuzz/build/ndef-fuzzer <file>`; `bash fuzz/run.sh 1` builds that binary.
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure
+          path: |
+            fuzz/build/crash-*
+            fuzz/build/leak-*
+            fuzz/build/timeout-*
+            fuzz/build/oom-*
+            fuzz/build/slow-unit-*
+          if-no-files-found: ignore

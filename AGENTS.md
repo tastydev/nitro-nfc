@@ -4,7 +4,7 @@ This repository publishes the `nitro-nfc` NitroUI module to npm. It is a Bun wor
 
 - `packages/nitro-nfc/`: the published package, with its specs (`src/specs/*.nitro.ts`), TypeScript API, shared C++ (`cpp/`), Kotlin (`android/src/`), Swift (`ios/`), `Package.swift` and `nitro.json`.
 - `example/`: the NitroUI demo app, which is the app root for every `nitro-ui` command. It depends on `nitro-nfc` via `workspace:*`.
-- The root holds only tooling and docs: release-it config, Biome, `scripts/`, `.github/workflows/`, README, CONTRIBUTING. The SDK versions are pinned once, in the root `package.json` `catalog`.
+- The root holds only tooling and docs: release-it config, Biome, `scripts/`, `fuzz/` (the libFuzzer harness for the C++ codecs), `.github/workflows/`, README, CONTRIBUTING. The SDK versions are pinned once, in the root `package.json` `catalog`.
 
 Run NitroUI CLI commands from the repository root with `--root example`, or from inside `example/`.
 
@@ -20,4 +20,4 @@ Use [nitro-ui-performance](.agents/skills/nitro-ui-performance/SKILL.md) when ad
 
 When NitroUI seems to be missing a feature, prop, or API, start with [nitro-ui-missing-api](.agents/skills/nitro-ui-missing-api/SKILL.md). For native functionality, use [nitro-ui-native-code](.agents/skills/nitro-ui-native-code/SKILL.md), applied to `packages/nitro-nfc/`. Do not run `nitro-ui module` in `example/`: it scaffolds app-local modules under `example/Modules` and adds workspaces to a workspace member.
 
-Before finishing a change, run `bun run lint`, `bun run typecheck` and, when the package contents may have changed, `bun run check:package`. Use Conventional Commits; releases are cut with `bun release` (see CONTRIBUTING.md).
+Before finishing a change, run `bun run lint`, `bun run typecheck` and, when the package contents may have changed, `bun run check:package`. After changing `packages/nitro-nfc/cpp/core/`, also run `bash fuzz/run.sh` where LLVM clang with libFuzzer is available; otherwise say that CI's fuzz job will be its first run. Use Conventional Commits; releases are cut with `bun release` (see CONTRIBUTING.md).
