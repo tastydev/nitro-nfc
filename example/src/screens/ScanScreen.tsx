@@ -175,6 +175,33 @@ export function ScanScreen() {
         <Icon name="chevronRight" color={colors.textSubtle} size={18} />
       </Pressable>
 
+      {/* Android lets the user turn NFC off, and apps cannot turn it on themselves. iOS has no such setting. */}
+      {isIOS || !adapter.isSupported ? null : (
+        <Pressable
+          onPress={() => Nfc.openSettings()}
+          layout={{
+            minHeight: 52,
+            paddingVertical: 10,
+            paddingLeft: 14,
+            paddingRight: 12,
+            borderWidth: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+          }}
+          style={{ cornerRadius: 16, background: colors.surface, borderColor: colors.surfaceBorder }}
+        >
+          <View layout={{ flex: 1, gap: 2 }}>
+            <Line fontSize={14}>NFC settings</Line>
+            <Paragraph fontSize={12} lineHeight={16} color={colors.textMuted}>
+              Turn NFC on or off in the system settings.
+            </Paragraph>
+            <ApiLabel>Nfc.openSettings()</ApiLabel>
+          </View>
+          <Icon name="launch" color={colors.textSubtle} size={18} />
+        </Pressable>
+      )}
+
       {snapshot === undefined ? (
         <Card layout={{ minHeight: 64, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View
