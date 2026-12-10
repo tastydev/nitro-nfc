@@ -45,7 +45,7 @@ function FilterChip({ label, isSelected, onPress }: { label: string; isSelected:
         borderColor: isSelected ? colors.text : colors.raisedBorder,
       }}
     >
-      <Line fontSize={13} fontWeight="semibold" color={isSelected ? colors.background : colors.textSoft}>
+      <Line fontSize={13} fontWeight="medium" color={isSelected ? colors.background : colors.textSoft}>
         {label}
       </Line>
     </Pressable>
@@ -121,7 +121,7 @@ export function ActivityScreen() {
                 layout={{ height: 44, paddingHorizontal: 14, borderWidth: 1, justifyContent: 'center' }}
                 style={{ cornerRadius: 22, background: colors.surface, borderColor: colors.raisedBorder }}
               >
-                <Line fontSize={14} fontWeight="semibold">
+                <Line fontSize={14} fontWeight="medium">
                   Clear
                 </Line>
               </Pressable>

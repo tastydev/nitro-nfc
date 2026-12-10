@@ -8,9 +8,6 @@ import { usePress } from './usePress'
 type Layout = ViewProps['layout']
 type Style = ViewProps['style']
 
-// NitroUI 0.4 on Android can measure a medium-weight label narrower than it draws, so a label sized to its text
-// ends in an ellipsis ("Errors" became "Erro…"). Labels sized to their text therefore use semibold.
-
 interface PressableProps {
   onPress?: () => void
   disabled?: boolean
@@ -166,7 +163,7 @@ export function Segmented<Value>({
             }}
             style={{ cornerRadius: 8, background: isSelected ? colors.strongBorder : 'transparent' }}
           >
-            <Line fontSize={13} fontWeight="semibold" color={isSelected ? colors.text : colors.textMuted}>
+            <Line fontSize={13} fontWeight="medium" color={isSelected ? colors.text : colors.textMuted}>
               {option.label}
             </Line>
           </Pressable>
@@ -191,7 +188,7 @@ export function Pill({ label, background, color, dot }: PillProps) {
       style={{ cornerRadius: 15, background }}
     >
       <View layout={{ width: 7, height: 7 }} style={{ cornerRadius: 3.5, background: dot }} />
-      <Line fontSize={13} fontWeight="semibold" color={color}>
+      <Line fontSize={13} fontWeight="medium" color={color}>
         {label}
       </Line>
     </View>
@@ -216,7 +213,7 @@ export function Chip({ label, outlined = false, background = colors.raised, colo
         borderColor: outlined ? colors.strongBorder : undefined,
       }}
     >
-      <Line fontSize={12} fontWeight="semibold" color={color}>
+      <Line fontSize={12} fontWeight="medium" color={color}>
         {label}
       </Line>
     </View>
