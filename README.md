@@ -28,9 +28,10 @@ NFC tag and card reading for [NitroUI](https://nitro-ui.com), written from scrat
 
 | nitro-nfc | NitroUI | nitro-core |
 |---|---|---|
-| 0.x | 0.4.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
+| 0.6.x | 0.6.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
+| 0.1.0-beta.0 | 0.4.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 
-The Android implementation uses SDK internals that can change between NitroUI minor versions, so each nitro-nfc release supports one NitroUI minor line. It's declared through the `nitro-ui-renderer` peer dependency.
+The Android implementation uses SDK internals that can change between NitroUI minor versions, so each nitro-nfc minor version supports one NitroUI minor version: the one with the same number. It's declared through the `nitro-ui-renderer` peer dependency.
 
 ## Installation
 
