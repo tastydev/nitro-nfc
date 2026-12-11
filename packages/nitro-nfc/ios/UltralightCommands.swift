@@ -104,7 +104,13 @@ final class UltralightCommands {
     let lastPage = firstPage + pageCount - 1
     while page <= lastPage {
       let end = min(lastPage, page + pagesPerRequest - 1)
-      output.append(try exchange(Data([Self.fastReadCommand, UInt8(page), UInt8(end)])))
+      let response = try exchange(Data([Self.fastReadCommand, UInt8(page), UInt8(end)]))
+      // A short or long answer, such as a 4-bit ACK, would shift every later page in the result.
+      let expected = (end - page + 1) * Self.pageSize
+      guard response.count == expected else {
+        throw NfcError(.ioFailure, "FAST_READ returned \(response.count) bytes instead of \(expected).")
+      }
+      output.append(response)
       page = end + 1
     }
     return output
