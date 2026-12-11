@@ -144,13 +144,14 @@ Releases are cut locally with [release-it](https://github.com/release-it/release
    - Updates `CHANGELOG.md`.
    - Commits `chore: release x.y.z`, tags `vx.y.z` and pushes.
    - Creates the GitHub release. That needs a `GITHUB_TOKEN` in the environment; otherwise release-it asks to open the release page in the browser.
-2. The `v*` tag triggers [`release.yml`](.github/workflows/release.yml), which runs two jobs:
+2. The `v*` tag triggers [`release.yml`](.github/workflows/release.yml), which runs three jobs:
    - `verify` checks that the tag matches the package version, runs the checks again, and packs the tarball with `bun pm pack`. It has no `npm` environment and no OIDC token, so the tooling it runs (Bun, Biome, TypeScript, nitrogen) never sees an npm credential. That tooling still builds the tarball, though, so it can still change what gets published.
-   - `publish` runs no repository code. It downloads the tarball, checks that it holds the tagged version of `nitro-nfc`, and runs `npm publish --provenance` on it. Versions containing a `-` go to the `next` dist-tag.
+   - `fuzz` fuzzes the shared C++ codecs of the tagged commit for 60 seconds, as CI does. `bun release` pushes past the required checks of `master`, so this is what keeps a fuzz failure from being published.
+   - `publish` waits for both and runs no repository code. It downloads the tarball, checks that it holds the tagged version of `nitro-nfc`, and runs `npm publish --provenance` on it. Versions containing a `-` go to the `next` dist-tag.
 
    Only `publish` uses the `npm` environment, which accepts only `v*` tags. The `release tags` ruleset lets only admins create those.
 
-To test a release without publishing, run the Release workflow manually (`workflow_dispatch`) before running `bun release`. It runs `verify`, then `publish-dry-run`: the same steps as `publish`, without the `npm` environment or an OIDC token, ending in `npm publish --dry-run`. The dry run also fails when the version is already on npm.
+To test a release without publishing, run the Release workflow manually (`workflow_dispatch`) before running `bun release`. It runs `verify` and `fuzz`, then `publish-dry-run`: the same steps as `publish`, without the `npm` environment or an OIDC token, ending in `npm publish --dry-run`. The dry run also fails when the version is already on npm.
 
 ### Publishing setup (one-time)
 
