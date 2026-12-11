@@ -18,6 +18,14 @@ export interface SelfTestResult {
 
 const hex = (buffer: ArrayBuffer) => new Uint8Array(buffer).toHex()
 const bytes = (value: string) => Uint8Array.fromHex(value).buffer
+const throws = (run: () => unknown) => {
+  try {
+    run()
+    return false
+  } catch {
+    return true
+  }
+}
 
 const cases: SelfTestCase[] = [
   {
@@ -94,6 +102,18 @@ const cases: SelfTestCase[] = [
         new Uint8Array(encoded)[0] === 0xc2 && NdefCodec.decodeMessage(encoded).records[0]?.payload.byteLength === 300
       )
     },
+  },
+  {
+    name: 'Bytes after the ME record are rejected',
+    codec: 'NDEF',
+    // The text record "hello" (en), then one more byte.
+    run: () => throws(() => NdefCodec.decodeMessage(bytes('d101085402656e68656c6c6f00'))),
+  },
+  {
+    name: 'Empty record with a payload is rejected',
+    codec: 'NDEF',
+    // Header 0xd0: MB, ME, SR and TNF Empty, then a 1-byte payload.
+    run: () => throws(() => NdefCodec.decodeMessage(bytes('d0000141'))),
   },
   {
     name: 'Value block encodes 100 at address 4',
