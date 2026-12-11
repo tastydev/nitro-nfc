@@ -41,6 +41,10 @@ export declare class NdefCodec extends HybridObject {
   static parseSmartPosterRecord(record: NdefRecord): NdefSmartPoster | undefined
   /** Encodes a message into NDEF bytes. Throws when the message has no records. */
   static encodeMessage(message: NdefMessage): ArrayBuffer
-  /** Decodes NDEF bytes, reassembling chunked records. Throws on malformed input. */
+  /**
+   * Decodes NDEF bytes, reassembling chunked records. Throws on malformed input, on bytes after the
+   * record with the ME flag, and on records that {@linkcode NdefCodec.encodeMessage} would reject,
+   * as Android does.
+   */
   static decodeMessage(bytes: ArrayBuffer): NdefMessage
 }

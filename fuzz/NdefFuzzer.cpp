@@ -114,12 +114,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     parseRecordPayload(record.payload);
   }
 
-  // A decoded message that the encoder accepts must decode to the same records again.
+  // The decoder applies the encoder's record rules, so every decoded message must encode, and decode
+  // to the same records again.
   core::Bytes encoded;
   try {
     encoded = core::NdefMessageEncoder::encode(records);
   } catch (const std::invalid_argument&) {
-    return 0;
+    check(false);
   }
   const std::vector<core::NdefRawRecord> again = core::NdefMessageDecoder::decode(encoded.data(), encoded.size());
   check(std::equal(again.begin(), again.end(), records.begin(), records.end(), isSameRecord));

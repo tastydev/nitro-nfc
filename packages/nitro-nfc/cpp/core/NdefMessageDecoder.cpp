@@ -1,5 +1,6 @@
 #include "NdefMessageDecoder.hpp"
 
+#include "NdefMessageEncoder.hpp"
 #include "NdefTnf.hpp"
 #include "NfcErrors.hpp"
 
@@ -92,6 +93,7 @@ std::vector<NdefRawRecord> NdefMessageDecoder::decode(const uint8_t* data, size_
       }
       chunked.payload.insert(chunked.payload.end(), payload, payload + payloadLength);
       if (!isChunk) {
+        NdefMessageEncoder::validate(chunked);
         records.push_back(std::move(chunked));
         chunked = NdefRawRecord();
         isInChunk = false;
@@ -108,6 +110,7 @@ std::vector<NdefRawRecord> NdefMessageDecoder::decode(const uint8_t* data, size_
         chunked = std::move(record);
         isInChunk = true;
       } else {
+        NdefMessageEncoder::validate(record);
         records.push_back(std::move(record));
       }
     }
@@ -115,6 +118,8 @@ std::vector<NdefRawRecord> NdefMessageDecoder::decode(const uint8_t* data, size_
 
     if (isMessageEnd) {
       if (isInChunk) throwMalformed("it ends inside a chunked record.");
+      // Android's NdefMessage rejects trailing bytes too.
+      if (!reader.isAtEnd()) throwMalformed("bytes follow the record with the ME flag.");
       return records;
     }
     if (reader.isAtEnd()) throwMalformed("the last record lacks the ME flag.");

@@ -15,7 +15,8 @@ public:
   /// fields break its TNF's rules, matching Android's `NdefRecord` validation.
   static Bytes encode(const std::vector<NdefRawRecord>& records);
 
-private:
+  /// Throws `invalid-argument` when the record's fields break its TNF's rules. The decoder applies
+  /// it too, so whatever decodes also encodes.
   static void validate(const NdefRawRecord& record);
 };
 
