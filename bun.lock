@@ -29,7 +29,7 @@
     },
     "packages/nitro-nfc": {
       "name": "nitro-nfc",
-      "version": "0.0.0",
+      "version": "0.1.0-beta.0",
       "devDependencies": {
         "@types/react": "catalog:",
         "nitro-core": "catalog:",
