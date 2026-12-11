@@ -77,11 +77,45 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # The shared C++ decoders parse bytes read from tags. CI fuzzes pull requests and master, but
+  # `bun release` pushes its commit past the required checks, so the tagged commit is fuzzed here
+  # before anything is published. Same steps as the fuzz job in ci.yml.
+  fuzz:
+    name: Fuzz the C++ codecs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install clang and libFuzzer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang-18 libclang-rt-18-dev
+
+      - name: Fuzz for 60 seconds
+        env:
+          CXX: clang++-18
+        run: bash fuzz/run.sh 60
+
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure
+          path: |
+            fuzz/build/crash-*
+            fuzz/build/leak-*
+            fuzz/build/timeout-*
+            fuzz/build/oom-*
+            fuzz/build/slow-unit-*
+          if-no-files-found: ignore
+
   # The only job that can publish. It runs no repository code: it downloads the tarball, checks that
   # it is the tagged version of nitro-nfc, and publishes it. publish-dry-run runs the same steps.
   publish:
     name: Publish to npm
-    needs: verify
+    needs: [verify, fuzz]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: npm
@@ -132,7 +166,7 @@ jobs:
   # so TAG is built from the package version.
   publish-dry-run:
     name: Publish dry run
-    needs: verify
+    needs: [verify, fuzz]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
