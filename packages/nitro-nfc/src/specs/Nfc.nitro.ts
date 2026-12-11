@@ -54,11 +54,17 @@ export declare class Nfc extends HybridObject {
   /**
    * Returns the NDEF message of the tag that launched the app, if any. On iOS this comes from
    * background tag reading through a universal link.
+   *
+   * Treat it like a deep link: it reports what a tag held, not that a genuine tag was there.
+   * Anyone can write a tag with the app's URI, and on Android an activity that is not guarded by
+   * `android.permission.DISPATCH_NFC_MESSAGE` can receive a forged NFC intent from another app.
+   * Don't authorize an action from it alone.
    */
   static getLaunchMessage(): NdefMessage | undefined
   /**
    * Returns the tag that launched the app, if any. Android only; always `undefined` on iOS,
    * which delivers only the message. The tag is usable for I/O only while it stays in range.
+   * It is as untrusted as {@linkcode Nfc.getLaunchMessage}.
    */
   static getLaunchTag(): NfcTag | undefined
   /**
@@ -69,7 +75,8 @@ export declare class Nfc extends HybridObject {
    * Adds a listener for NDEF tags delivered to the running app while no reader session is
    * active, through the app's NDEF intent filters (Android) or universal links (iOS).
    * The newest event received before the first listener is added is delivered to it.
-   * `tag` is always `undefined` on iOS.
+   * `tag` is always `undefined` on iOS. The messages are as untrusted as
+   * {@linkcode Nfc.getLaunchMessage}.
    */
   static addOnBackgroundNdefListener(
     listener: (message: NdefMessage, tag: NfcTag | undefined) => void,

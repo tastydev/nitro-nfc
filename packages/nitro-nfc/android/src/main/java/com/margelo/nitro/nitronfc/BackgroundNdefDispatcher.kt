@@ -71,7 +71,7 @@ internal object BackgroundNdefDispatcher : AutoCloseable {
 
   private fun emit(listener: Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>, event: PlatformNdefEvent) {
     val message = event.message ?: return
-    listener.callAndForget(message.toNitro(), event.tag?.let { deliverTag(it) })
+    listener.callAndForget(message.toNitro(), deliverTag(event.tag))
   }
 
   /** Wraps [tag] for the current runtime. Its I/O rejects once that runtime closes. */

@@ -50,15 +50,23 @@ Module manifests are not merged, so the app's own `android/app/src/main/AndroidM
 <uses-feature android:name="android.hardware.nfc" android:required="false" />
 ```
 
-To launch the app from a tag, also add an `NDEF_DISCOVERED` intent filter to the main Activity. Give the Activity `android:launchMode="singleTask"`, which routes later tags to the running app:
+To launch the app from a tag, give the main Activity `android:launchMode="singleTask"`, which routes later tags to the running app. Then add an `NDEF_DISCOVERED` intent filter on an alias of that Activity, guarded by the `DISPATCH_NFC_MESSAGE` permission:
 
 ```xml
-<intent-filter>
-  <action android:name="android.nfc.action.NDEF_DISCOVERED" />
-  <category android:name="android.intent.category.DEFAULT" />
-  <data android:scheme="https" android:host="your.domain" android:pathPrefix="/nfc" />
-</intent-filter>
+<activity-alias
+  android:name=".NfcEntry"
+  android:targetActivity=".MainActivity"
+  android:exported="true"
+  android:permission="android.permission.DISPATCH_NFC_MESSAGE">
+  <intent-filter>
+    <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="https" android:host="your.domain" android:pathPrefix="/nfc" />
+  </intent-filter>
+</activity-alias>
 ```
+
+Only the NFC service holds that permission, so other apps can't start the alias with a made-up tag. Android 17 requires it for apps that target API 37: it no longer delivers NFC intents to unguarded activities. It can't go on the main Activity itself, because the launcher doesn't hold it either.
 
 The [example app's manifest](https://github.com/tastydev/nitro-nfc/blob/master/example/android/app/src/main/AndroidManifest.xml) shows the full setup.
 
@@ -161,7 +169,7 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
   - Capability checks: `isSupported`, `isMifareClassicSupported`, `isEnabled()`.
   - System: `openSettings()`, `addOnAdapterStateChangedListener`, `getAntennaInfo()` (Android 14+).
   - Sessions: `createReaderSession(options)`.
-  - Launch and background tags: `getLaunchMessage()`, `getLaunchTag()` (Android only), `clearLaunch()`, `addOnBackgroundNdefListener`.
+  - Launch and background tags: `getLaunchMessage()`, `getLaunchTag()` (Android only), `clearLaunch()`, `addOnBackgroundNdefListener`. Treat their messages like a deep link: they report what a tag held, not that a genuine tag was there. Anyone can write a tag with your URI, and an Android activity without the `DISPATCH_NFC_MESSAGE` guard can receive a forged NFC intent from another app. Don't authorize an action from them alone.
 - **`NfcReaderSession`**
   - `start()`, `stop(errorMessage?)`, `isActive`.
   - iOS controls: `restartPolling()`, `setAlertMessage()`.

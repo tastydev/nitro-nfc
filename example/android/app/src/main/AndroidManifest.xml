@@ -9,14 +9,19 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-      <!-- nitro-nfc: tags whose first record is this URI launch the app, or reach it while it runs
-           without a reader session (Nfc.getLaunchMessage / Nfc.addOnBackgroundNdefListener).
-           Replace the host with a domain you own before shipping, so iOS universal links can match too. -->
+    </activity>
+    <!-- nitro-nfc: tags whose first record is this URI launch the app, or reach it while it runs
+         without a reader session (Nfc.getLaunchMessage / Nfc.addOnBackgroundNdefListener).
+         Replace the host with a domain you own before shipping, so iOS universal links can match too.
+         The filter sits on an alias guarded by DISPATCH_NFC_MESSAGE, which only the NFC service holds,
+         so other apps can't hand the app a made-up tag. Android 17 requires it for apps targeting
+         API 37. It can't go on MainActivity, because the launcher doesn't hold it either. -->
+    <activity-alias android:name=".NfcEntry" android:targetActivity=".MainActivity" android:exported="true" android:permission="android.permission.DISPATCH_NFC_MESSAGE">
       <intent-filter>
         <action android:name="android.nfc.action.NDEF_DISCOVERED" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="https" android:host="nitronfc.example" android:pathPrefix="/nfc" />
       </intent-filter>
-    </activity>
+    </activity-alias>
   </application>
 </manifest>
