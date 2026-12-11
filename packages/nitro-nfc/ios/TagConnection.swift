@@ -12,7 +12,9 @@ final class TagConnection {
   private let owner: HybridNfcReaderSession
   private let generation: Int
   private let lock = NSLock()
-  private var connected: AnyObject?
+  /// Weak, because the handle owns this connection. A strong reference would keep a connected handle
+  /// that JavaScript dropped, and with it the session, whose `deinit` frees the reader after a reload.
+  private weak var connected: AnyObject?
 
   /// - Parameter generation: The polling generation of `owner` that discovered the tag. Restarting
   ///   polling invalidates the tags of earlier generations.
