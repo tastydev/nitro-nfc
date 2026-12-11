@@ -36,7 +36,8 @@ public enum NfcUserActivity {
   /// Takes a user activity that reached the running app, from `scene(_:continue:)`, and delivers its
   /// NDEF message to `Nfc.addOnBackgroundNdefListener`.
   ///
-  /// - Returns: Whether the activity carried an NDEF message.
+  /// - Returns: Whether the activity carried a tag's NDEF message. `false` for an ordinary universal
+  ///   link, which the app can then handle as usual.
   @discardableResult
   public static func handle(_ userActivity: NSUserActivity) -> Bool {
     guard let message = ndefMessage(of: userActivity) else { return false }
@@ -44,9 +45,12 @@ public enum NfcUserActivity {
     return true
   }
 
+  /// iOS gives every browsing-web activity an NDEF message. One that didn't come from a tag, such as
+  /// an ordinary universal link, holds a single `.empty` record, which Apple's sample also rejects.
   private static func ndefMessage(of activity: NSUserActivity) -> NFCNDEFMessage? {
     guard activity.activityType == NSUserActivityTypeBrowsingWeb else { return nil }
     let message = activity.ndefMessagePayload
-    return message.records.isEmpty ? nil : message
+    guard let first = message.records.first, first.typeNameFormat != .empty else { return nil }
+    return message
   }
 }
