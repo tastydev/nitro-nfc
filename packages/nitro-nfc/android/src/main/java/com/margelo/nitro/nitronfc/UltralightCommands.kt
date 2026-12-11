@@ -81,7 +81,13 @@ internal class UltralightCommands(
     val lastPage = firstPage + pageCount - 1
     while (page <= lastPage) {
       val end = minOf(lastPage, page + pagesPerRequest - 1)
-      output.write(exchange(byteArrayOf(FAST_READ, page.toByte(), end.toByte())))
+      val response = exchange(byteArrayOf(FAST_READ, page.toByte(), end.toByte()))
+      // A short or long answer, such as a NAK, would shift every later page in the result.
+      val expected = (end - page + 1) * PAGE_SIZE
+      if (response.size != expected) {
+        throw NfcException(NfcErrorCode.IO_FAILURE, "FAST_READ returned ${response.size} bytes instead of $expected.")
+      }
+      output.write(response)
       page = end + 1
     }
     return output.toByteArray()
