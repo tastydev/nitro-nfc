@@ -1,6 +1,6 @@
 {
   "name": "nitro-nfc",
-  "version": "0.1.0-beta.0",
+  "version": "0.6.0",
   "description": "Read and write NFC tags and cards in NitroUI (NDEF, IsoDep, MIFARE, NfcA/B/F/V), built as a Nitro module.",
   "license": "MIT",
   "author": {
