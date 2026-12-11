@@ -38,6 +38,8 @@ export declare class IsoDep extends NfcTransceiver {
   /**
    * Sends a command APDU and returns the response. Follows `61xx` (GET RESPONSE) and `6Cxx`
    * (re-send with the right Le) natively, without returning to JavaScript in between.
+   * GET RESPONSE goes to the command's logical channel, 0–19. For a CLA with no ISO 7816-4 channel
+   * encoding (`0x20`–`0x3F`, `0xA0`–`0xBF`, `0xFF`), the `61xx` response is returned as it is.
    */
   sendApdu(command: ApduCommand): Promise<ApduResponse>
 }

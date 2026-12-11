@@ -6,7 +6,8 @@ import java.io.ByteArrayOutputStream
 /**
  * Sends one APDU and follows the ISO 7816-4 status words that ask for another exchange, without
  * returning to JavaScript in between:
- * - `61xx`: more data is available, fetched with GET RESPONSE.
+ * - `61xx`: more data is available, fetched with GET RESPONSE on the command's logical channel.
+ *   For a CLA without an ISO 7816-4 channel encoding the `61xx` is returned, so the caller decides.
  * - `6Cxx`: wrong Le, so the command is sent once more with Le `xx`.
  *
  * Runs on [NfcIoExecutor].
@@ -19,6 +20,7 @@ internal object ApduExchange {
 
   fun send(frame: ApduFrame, transceive: (ByteArray) -> ByteArray): ApduResponse {
     val data = ByteArrayOutputStream()
+    val continuationCla = getResponseCla(frame.cla)
     var request = frame
     var response = transceive(request.encode())
     var correctedLe = false
@@ -36,14 +38,30 @@ internal object ApduExchange {
         continue
       }
       data.write(response, 0, response.size - 2)
-      if (sw1 == SW1_MORE_DATA && rounds < MAX_GET_RESPONSE_ROUNDS) {
+      if (sw1 == SW1_MORE_DATA && continuationCla != null && rounds < MAX_GET_RESPONSE_ROUNDS) {
         rounds++
-        // GET RESPONSE keeps the command's logical channel (the low CLA bits).
-        val getResponse = ApduFrame(frame.cla and 0x03, INS_GET_RESPONSE, 0, 0, null, lengthOf(sw2))
+        val getResponse = ApduFrame(continuationCla, INS_GET_RESPONSE, 0, 0, null, lengthOf(sw2))
         response = transceive(getResponse.encode())
         continue
       }
       return ApduResponse(ArrayBuffer.copy(data.toByteArray()), ((sw1 shl 8) or sw2).toDouble())
+    }
+  }
+
+  /**
+   * The CLA of a GET RESPONSE on the same logical channel as [cla], without its chaining and
+   * secure messaging bits, or `null` when ISO 7816-4 defines no channel encoding for [cla]. The
+   * proprietary classes (bit 8 set) follow the same layout, as in GlobalPlatform.
+   */
+  private fun getResponseCla(cla: Int): Int? {
+    return when {
+      cla == 0xFF -> null
+      // x1xx xxxx: channels 4–19, numbered from 4 in the low four bits.
+      (cla and 0x40) != 0 -> 0x40 or (cla and 0x0F)
+      // x00x xxxx: channels 0–3 in the low two bits.
+      (cla and 0x20) == 0 -> cla and 0x03
+      // x01x xxxx: reserved for future use.
+      else -> null
     }
   }
 
