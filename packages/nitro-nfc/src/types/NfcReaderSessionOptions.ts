@@ -2,6 +2,7 @@ import type { Nfc } from '../specs/Nfc.nitro'
 import type { Ndef } from '../specs/Ndef.nitro'
 import type { NfcReaderSession } from '../specs/NfcReaderSession.nitro'
 import type { NfcTag } from '../specs/NfcTag.nitro'
+import type { NfcTechnology } from './NfcTechnology'
 import type { NfcPollingTechnology } from './NfcPollingTechnology'
 
 /**
@@ -20,6 +21,8 @@ export interface NfcReaderSessionOptions {
    * `com.apple.developer.nfc.readersession.felica.systemcodes`; without them it is skipped.
    */
   technologies: NfcPollingTechnology[]
+  /** Only deliver tags offering this technology. iOS resumes polling if a detection has no match. */
+  requiredTechnology?: NfcTechnology
   /**
    * Skips the NDEF check the platform runs on discovery (Android `FLAG_READER_SKIP_NDEF_CHECK`).
    * Discovery is faster, but tags then report no NDEF: they do not offer the `Ndef` or

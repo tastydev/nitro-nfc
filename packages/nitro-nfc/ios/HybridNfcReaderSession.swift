@@ -208,7 +208,7 @@ final class HybridNfcReaderSession: HybridNfcReaderSessionSpec {
     }
     let readsNdef = options.ndefOnly == true || !options.skipNdefCheck
     NfcIoQueue.io.async {
-      var delivered = false
+      var batch = DiscoveryBatch(requiredTechnology: self.options.requiredTechnology)
       for tag in tags {
         guard self.isTagUsable(generation: generation) else { return }
         let ndef = readsNdef ? NdefDiscovery.probe(tag, in: self) : nil
@@ -217,12 +217,12 @@ final class HybridNfcReaderSession: HybridNfcReaderSessionSpec {
         guard let hybridTag = try? HybridNfcTag(tag: tag, ndef: ndef, owner: self, generation: generation) else {
           continue
         }
-        delivered = true
+        guard batch.accept(hybridTag.technologies) else { continue }
         for listener in self.tagListeners.snapshot {
           listener.callAndForget(hybridTag)
         }
       }
-      if !delivered && self.isTagUsable(generation: generation) {
+      if batch.shouldRestart && self.isTagUsable(generation: generation) {
         try? self.restartPolling()
       }
     }

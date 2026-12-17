@@ -12,21 +12,17 @@ export interface WithNfcTagOptions {
   timeoutMs?: number
   /** Only accepts tags that offer this technology; other tags are skipped and scanning continues. */
   technology?: NfcTechnology
-}
-
-function errorMessageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  /** Display-safe failure text for the iOS sheet. The original error is only returned to the caller. */
+  failureMessage?: string
 }
 
 function waitForTag(session: NfcReaderSession, options: WithNfcTagOptions): Promise<NfcTag> {
   return new Promise<NfcTag>((resolve, reject) => {
+    let settled = false
     let timer: number | undefined
     const subscriptions = [
       session.addOnTagDiscoveredListener((tag) => {
-        if (options.technology !== undefined && !tag.technologies.includes(options.technology)) {
-          session.restartPolling()
-          return
-        }
+        if (settled) return
         finish()
         resolve(tag)
       }),
@@ -36,6 +32,8 @@ function waitForTag(session: NfcReaderSession, options: WithNfcTagOptions): Prom
       }),
     ]
     function finish() {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
       for (const subscription of subscriptions) subscription.remove()
     }
@@ -55,14 +53,16 @@ function waitForTag(session: NfcReaderSession, options: WithNfcTagOptions): Prom
 /**
  * Scans for one tag and runs `operation` with it, the equivalent of react-native-nfc-manager's
  * `requestTechnology` + `getTag` + `cancelTechnologyRequest`. The session is stopped afterwards in
- * every case; when `operation` fails, iOS shows its error message in the scanning sheet.
+ * every case; when `operation` fails, iOS shows a generic or caller-supplied message in the scanning sheet.
  */
 export async function withNfcTag<Result>(
   sessionOptions: NfcReaderSessionOptions,
   operation: (tag: NfcTag) => Promise<Result>,
   options: WithNfcTagOptions = {},
 ): Promise<Result> {
-  const session = Nfc.createReaderSession(sessionOptions)
+  const session = Nfc.createReaderSession(
+    options.technology === undefined ? sessionOptions : { ...sessionOptions, requiredTechnology: options.technology },
+  )
   let tag: NfcTag
   try {
     tag = await waitForTag(session, options)
@@ -75,7 +75,7 @@ export async function withNfcTag<Result>(
     session.stop()
     return result
   } catch (error) {
-    session.stop(errorMessageOf(error))
+    session.stop(options.failureMessage?.trim() || 'NFC operation failed.')
     throw error
   }
 }

@@ -67,9 +67,12 @@ export function useNfcReaderSession(
     const session = Nfc.createReaderSession(optionsRef.current)
     sessionRef.current = session
     let isCurrent = true
-    const tagSubscription = session.addOnTagDiscoveredListener((tag) => onTagRef.current(tag))
+    const tagSubscription = session.addOnTagDiscoveredListener((tag) => {
+      if (isCurrent && session.isActive) onTagRef.current(tag)
+    })
     const invalidatedSubscription = session.addOnInvalidatedListener((_reason, message) => {
       if (!isCurrent) return
+      isCurrent = false
       setIsActive(false)
       setError(new Error(`[nitro-nfc:session-invalidated] ${message}`))
     })

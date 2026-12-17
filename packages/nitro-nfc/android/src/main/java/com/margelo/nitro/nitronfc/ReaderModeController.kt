@@ -37,7 +37,8 @@ internal object ReaderModeController : ActivityAttachment, DefaultLifecycleObser
    */
   fun start(session: HybridNfcReaderSession): Promise<Unit> {
     val current = activeSession
-    if (current != null && current !== session) {
+    if (current === session) return awaitArmed()
+    if (current != null) {
       throw NfcException(NfcErrorCode.SESSION_ACTIVE, "Another reader session is active. Stop it before starting a new one.")
     }
     val activity = try {
@@ -56,10 +57,12 @@ internal object ReaderModeController : ActivityAttachment, DefaultLifecycleObser
     AndroidHost.register(this)
     // Adding the observer to a resumed Activity calls onResume right away, which arms reader mode.
     observe(activity)
+    return awaitArmed()
+  }
+
+  private fun awaitArmed(): Promise<Unit> {
     if (armedActivity != null) return Promise.resolved(Unit)
-    val promise = Promise<Unit>()
-    pendingStart = promise
-    return promise
+    return pendingStart ?: Promise<Unit>().also { pendingStart = it }
   }
 
   fun stop(session: HybridNfcReaderSession) {

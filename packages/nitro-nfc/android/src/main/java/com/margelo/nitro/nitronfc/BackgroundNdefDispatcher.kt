@@ -39,7 +39,8 @@ internal object BackgroundNdefDispatcher : AutoCloseable {
       pendingEvent = event
       return
     }
-    for (listener in listeners.snapshot) emit(listener, event)
+    val tag = deliverTag(event.tag)
+    for (listener in listeners.snapshot) listener.callAndForget(event.message.toNitro(), tag)
   }
 
   fun getLaunchMessage(): NdefMessage? {
@@ -65,13 +66,8 @@ internal object BackgroundNdefDispatcher : AutoCloseable {
     val subscription = listeners.add(listener)
     val pending = pendingEvent
     pendingEvent = null
-    if (pending != null) emit(listener, pending)
+    if (pending?.message != null) listener.callAndForget(pending.message.toNitro(), deliverTag(pending.tag))
     return subscription
-  }
-
-  private fun emit(listener: Callback<(message: NdefMessage, tag: HybridNfcTagSpec?) -> Unit>, event: PlatformNdefEvent) {
-    val message = event.message ?: return
-    listener.callAndForget(message.toNitro(), deliverTag(event.tag))
   }
 
   /** Wraps [tag] for the current runtime. Its I/O rejects once that runtime closes. */

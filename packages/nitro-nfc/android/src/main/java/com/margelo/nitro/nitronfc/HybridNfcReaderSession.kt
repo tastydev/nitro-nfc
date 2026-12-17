@@ -35,7 +35,7 @@ class HybridNfcReaderSession internal constructor(private val options: NfcReader
 
   override fun start(): Promise<Unit> {
     when (state) {
-      ReaderSessionState.ACTIVE -> return Promise.resolved(Unit)
+      ReaderSessionState.ACTIVE -> return ReaderModeController.start(this)
       ReaderSessionState.STOPPED ->
         return Promise.rejected(NfcException(NfcErrorCode.SESSION_INVALIDATED, "This session has stopped. Create a new one to read again."))
       ReaderSessionState.IDLE -> Unit
@@ -91,6 +91,7 @@ class HybridNfcReaderSession internal constructor(private val options: NfcReader
   private fun deliver(tag: Tag) {
     if (state != ReaderSessionState.ACTIVE) return
     val hybridTag = HybridNfcTag(tag) { state == ReaderSessionState.ACTIVE }
+    options.requiredTechnology?.let { if (it !in hybridTag.technologies) return }
     recentTags.addLast(hybridTag)
     while (recentTags.size > MAX_RECENT_TAGS) recentTags.removeFirst()
     for (listener in tagListeners.snapshot) listener.callAndForget(hybridTag)
