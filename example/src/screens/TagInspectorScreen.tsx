@@ -14,7 +14,7 @@ import { explainMissingNdef, isIOS } from '../demo/readerSettings'
 import type { ScanRoutes } from '../navigation'
 import { mapMemory, type PageRegion } from '../nfc/memoryMap'
 import { viewNdefRecord } from '../nfc/ndefRecordView'
-import { describeBenchmarkTarget } from '../nfc/runTransceiveBenchmark'
+import { describeBenchmarkTarget, formatBatchDelta } from '../nfc/runTransceiveBenchmark'
 import {
   chipName,
   clockTime,
@@ -450,7 +450,7 @@ export function TagInspectorScreen() {
         setTool(
           'benchmark',
           outcome.ok
-            ? { state: 'done', text: `−${outcome.value.savedPercent.toFixed(0)}% batched · details in Lab` }
+            ? { state: 'done', text: `${formatBatchDelta(outcome.value.savedPercent)} batched · details in Lab` }
             : failed(outcome.error),
         )
       },

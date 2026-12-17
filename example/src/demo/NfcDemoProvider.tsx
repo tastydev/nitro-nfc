@@ -12,7 +12,7 @@ import {
   type NfcTechnology,
 } from 'nitro-nfc'
 import { describeNdefRecord } from '../nfc/describeNdefRecord'
-import { runTransceiveBenchmark, type BenchmarkResult } from '../nfc/runTransceiveBenchmark'
+import { formatBatchDelta, runTransceiveBenchmark, type BenchmarkResult } from '../nfc/runTransceiveBenchmark'
 import { clockTime, compactHex, describeUid, technologyNames } from '../nfc/tagInfo'
 import type { PageDump } from '../nfc/tagTools'
 import { errorEvent, errorMessage, timingEvent, type ActivityEvent, type NewActivityEvent } from './activity'
@@ -318,7 +318,7 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
           `per ${result.unit}: ${result.roundTrip?.average.toFixed(2) ?? 'n/a'} ms one by one`,
           `${(result.batchTotalMs / result.iterations).toFixed(2)} ms batched`,
           `radio ${result.sequentialRadio?.average.toFixed(2) ?? 'n/a'} ms`,
-          `saved ${result.savedPercent.toFixed(0)}%`,
+          `batched time ${formatBatchDelta(result.savedPercent)}`,
         ].join(' · '),
       }),
     })

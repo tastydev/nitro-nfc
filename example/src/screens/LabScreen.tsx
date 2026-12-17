@@ -3,7 +3,7 @@ import { View, type ColorValue } from 'nitro-ui-renderer'
 import { useActivity, useNfcDemo } from '../demo/NfcDemoProvider'
 import { isIOS } from '../demo/readerSettings'
 import { runCodecSelfTest, type SelfTestResult } from '../nfc/runCodecSelfTest'
-import type { BenchmarkResult, TimingStats } from '../nfc/runTransceiveBenchmark'
+import { formatBatchDelta, type BenchmarkResult, type TimingStats } from '../nfc/runTransceiveBenchmark'
 import { colors } from '../theme'
 import { ApiLabel } from '../ui/ApiLens'
 import { Button, Card, LegendItem, Pressable, Segmented, Switch } from '../ui/controls'
@@ -184,6 +184,13 @@ function PerExchangeTable({ result }: { result: BenchmarkResult }) {
       batched: { value: perBatchFrame(result.batchTotalMs), note: 'whole batch ÷ n' },
     },
     {
+      label: 'JS ↔ native (est.)',
+      oneByOne: { value: result.overheadPerCallMs },
+      batched: {
+        value: perBatchFrame(result.batchTotalMs - result.batchQueuedMs - result.batchThreadMs),
+      },
+    },
+    {
       label: 'Radio',
       oneByOne: { value: result.sequentialRadio?.average, note: spread(result.sequentialRadio) },
       batched: { value: result.batchRadio?.average, note: spread(result.batchRadio) },
@@ -232,6 +239,7 @@ function PerExchangeTable({ result }: { result: BenchmarkResult }) {
 }
 
 function BenchmarkResults({ result }: { result: BenchmarkResult }) {
+  const scale = Math.max(result.sequentialTotalMs, result.batchTotalMs)
   const sequentialRadio = Math.min(result.sequentialRadioMs, result.sequentialTotalMs)
   const batchRadio = Math.min(result.batchRadioMs, result.batchTotalMs)
   return (
@@ -240,21 +248,21 @@ function BenchmarkResults({ result }: { result: BenchmarkResult }) {
         label={`transceive ×${result.iterations}`}
         total={result.sequentialTotalMs}
         segments={[
-          { width: percent(sequentialRadio, result.sequentialTotalMs), color: colors.inactiveDot },
-          { width: percent(result.sequentialTotalMs - sequentialRadio, result.sequentialTotalMs), color: colors.code },
+          { width: percent(sequentialRadio, scale), color: colors.inactiveDot },
+          { width: percent(result.sequentialTotalMs - sequentialRadio, scale), color: colors.code },
         ]}
       />
       <Bar
         label={`transceiveMany ×${result.iterations}`}
         total={result.batchTotalMs}
         segments={[
-          { width: percent(batchRadio, result.sequentialTotalMs), color: colors.inactiveDot },
-          { width: percent(result.batchTotalMs - batchRadio, result.sequentialTotalMs), color: colors.code },
+          { width: percent(batchRadio, scale), color: colors.inactiveDot },
+          { width: percent(result.batchTotalMs - batchRadio, scale), color: colors.code },
         ]}
       />
       <View layout={{ flexDirection: 'row', gap: 14 }}>
         <LegendItem color={colors.inactiveDot} label="Radio" />
-        <LegendItem color={colors.code} label="JS ↔ native overhead" />
+        <LegendItem color={colors.code} label="Non-radio time" />
       </View>
       <PerExchangeTable result={result} />
       <View layout={{ paddingTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -263,10 +271,10 @@ function BenchmarkResults({ result }: { result: BenchmarkResult }) {
           style={{ background: colors.raisedBorder }}
         />
         <Line fontSize={34} fontWeight="semibold" color={colors.accentText}>
-          {`${result.savedPercent >= 0 ? '−' : '+'}${Math.abs(result.savedPercent).toFixed(0)}%`}
+          {formatBatchDelta(result.savedPercent)}
         </Line>
         <Paragraph fontSize={14} lineHeight={20} color={colors.textSoft} layout={{ flex: 1 }}>
-          {`Batching saved ${result.savedMs.toFixed(0)} ms, about ${result.overheadPerCallMs.toFixed(2)} ms per ${result.unit}.`}
+          {`Batching ${result.savedMs >= 0 ? 'saved' : 'added'} ${Math.abs(result.savedMs).toFixed(0)} ms, about ${Math.abs(result.savedMs / result.iterations).toFixed(2)} ms per ${result.unit}.`}
         </Paragraph>
       </View>
     </>
