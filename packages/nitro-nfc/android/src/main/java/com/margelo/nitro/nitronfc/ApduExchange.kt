@@ -40,8 +40,9 @@ internal object ApduExchange {
       data.write(response, 0, response.size - 2)
       if (sw1 == SW1_MORE_DATA && continuationCla != null && rounds < MAX_GET_RESPONSE_ROUNDS) {
         rounds++
-        val getResponse = ApduFrame(continuationCla, INS_GET_RESPONSE, 0, 0, null, lengthOf(sw2))
-        response = transceive(getResponse.encode())
+        correctedLe = false
+        request = ApduFrame(continuationCla, INS_GET_RESPONSE, 0, 0, null, lengthOf(sw2))
+        response = transceive(request.encode())
         continue
       }
       return ApduResponse(ArrayBuffer.copy(data.toByteArray()), ((sw1 shl 8) or sw2).toDouble())

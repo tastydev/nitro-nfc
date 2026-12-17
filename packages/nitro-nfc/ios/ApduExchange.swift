@@ -31,8 +31,9 @@ enum ApduExchange {
       data.append(response.data)
       if response.sw1 == sw1MoreData, let continuationCla, rounds < maxGetResponseRounds {
         rounds += 1
-        let getResponse = ApduFrame(cla: continuationCla, ins: insGetResponse, p1: 0, p2: 0, data: nil, le: lengthOf(response.sw2))
-        response = try transceive(getResponse)
+        correctedLe = false
+        request = ApduFrame(cla: continuationCla, ins: insGetResponse, p1: 0, p2: 0, data: nil, le: lengthOf(response.sw2))
+        response = try transceive(request)
         continue
       }
       let statusWord = (UInt16(response.sw1) << 8) | UInt16(response.sw2)
