@@ -61,12 +61,23 @@ fun main() {
   var active = true
   var fail = true
   val radio = Radio()
-  val io = TechnologyIo(radio, NfcTechnology.ISO_DEP, TagConnection { active }, TimeoutTechnology({ 100 }) { check(!fail) })
+  var platformTimeout = 100
+  val timeout = TimeoutTechnology({ platformTimeout }) { value ->
+    check(!fail)
+    platformTimeout = value
+  }
+  val io = TechnologyIo(radio, NfcTechnology.ISO_DEP, TagConnection { active }, timeout)
   check(io.setTimeout(250.0).result!!.isSuccess)
   check(io.connect().result!!.isFailure && !io.isConnected && !radio.connected)
   fail = false
   check(io.connect().result!!.isSuccess)
+  platformTimeout = 100
+  check(io.connect().result!!.isSuccess)
+  check(platformTimeout == 250) { "Repeated connect left the platform timeout at $platformTimeout ms" }
   fail = true
+  check(io.connect().result!!.isFailure && io.isConnected && radio.connected) {
+    "Failed timeout reapplication must preserve an existing connection"
+  }
   check(io.setTimeout(500.0).result!!.isFailure && io.timeoutMs == 250.0)
 
   var calls = 0

@@ -33,7 +33,7 @@ internal class TechnologyIo<T : TagTechnology>(
     return submit("connect") {
       val wasConnected = isConnected
       connection.connect(platform)
-      if (!wasConnected) applyTimeout()
+      applyTimeout(closeOnFailure = !wasConnected)
     }
   }
 
@@ -82,16 +82,16 @@ internal class TechnologyIo<T : TagTechnology>(
   /** Reconnects after a command that leaves the tag halted. Call only on the I/O thread. */
   fun reconnect() {
     connection.reconnect(platform)
-    applyTimeout()
+    applyTimeout(closeOnFailure = true)
   }
 
-  private fun applyTimeout() {
+  private fun applyTimeout(closeOnFailure: Boolean) {
     val value = configuredTimeoutMs ?: return
     try {
       timeoutTechnology?.set(value)
     } catch (error: Throwable) {
-      // The caller sees a failed connect, so it cannot be expected to close this handle.
-      runCatching { connection.close(platform) }
+      // Only roll back a connection opened by this call.
+      if (closeOnFailure) runCatching { connection.close(platform) }
       throw error
     }
   }
