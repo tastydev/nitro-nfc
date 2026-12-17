@@ -14,7 +14,11 @@ enum ApduExchange {
   private static let insGetResponse: UInt8 = 0xC0
   private static let maxGetResponseRounds = 64
 
-  static func send(_ frame: ApduFrame, _ transceive: (ApduFrame) throws -> ApduReply) throws -> ApduResponse {
+  static func send(
+    _ frame: ApduFrame,
+    requireConnected: () throws -> Void,
+    _ transceive: (ApduFrame) throws -> ApduReply
+  ) throws -> ApduResponse {
     var data = Data()
     let continuationCla = Self.getResponseCla(frame.cla)
     var request = frame
@@ -25,6 +29,7 @@ enum ApduExchange {
       if response.sw1 == sw1WrongLength && !correctedLe {
         correctedLe = true
         request = request.withLe(lengthOf(response.sw2))
+        try requireConnected()
         response = try transceive(request)
         continue
       }
@@ -33,6 +38,7 @@ enum ApduExchange {
         rounds += 1
         correctedLe = false
         request = ApduFrame(cla: continuationCla, ins: insGetResponse, p1: 0, p2: 0, data: nil, le: lengthOf(response.sw2))
+        try requireConnected()
         response = try transceive(request)
         continue
       }

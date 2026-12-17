@@ -50,10 +50,12 @@ internal class TechnologyIo<T : TagTechnology>(
     }
   }
 
+  fun requireConnected() = connection.requireConnected(platform)
+
   /** Runs [block] on the I/O thread once the handle is connected. */
   fun <R> run(operation: String, timingId: String? = null, block: (T) -> R): Promise<R> {
     return submit(operation, timingId) {
-      connection.requireConnected(platform)
+      requireConnected()
       block(platform)
     }
   }
@@ -73,7 +75,7 @@ internal class TechnologyIo<T : TagTechnology>(
 
   private fun exchangeBatch(frames: List<ByteArray>, exchange: (T, ByteArray) -> ByteArray): Array<ArrayBuffer> {
     return Array(frames.size) { index ->
-      connection.requireConnected(platform)
+      requireConnected()
       val response = IoTimingRecorder.frame { exchange(platform, frames[index]) }
       ArrayBuffer.copy(response)
     }

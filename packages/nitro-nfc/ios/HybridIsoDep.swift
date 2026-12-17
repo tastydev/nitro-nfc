@@ -58,8 +58,8 @@ final class HybridIsoDep: HybridIsoDepSpec {
       return .rejected(with: error)
     }
     let promise: any Promise<ApduResponse> = .pending()
-    return io.run("sendApdu", promise) { [transport] in
-      return try ApduExchange.send(frame) { request in
+    return io.run("sendApdu", promise) { [transport, io] in
+      return try ApduExchange.send(frame, requireConnected: { try io.connection.requireConnected(io) }) { request in
         try IoTimingRecorder.frame { try transport.send(request.toPlatform()) }
       }
     }

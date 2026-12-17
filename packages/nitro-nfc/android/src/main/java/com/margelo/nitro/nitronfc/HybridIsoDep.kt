@@ -55,7 +55,11 @@ class HybridIsoDep internal constructor(
     if (frame.isExtended && !isExtendedLengthApduSupported) {
       return Promise.rejected(NfcException(NfcErrorCode.NOT_SUPPORTED, "This device cannot send extended-length APDUs."))
     }
-    return io.run("sendApdu") { isoDep -> ApduExchange.send(frame) { apdu -> IoTimingRecorder.frame { isoDep.transceive(apdu) } } }
+    return io.run("sendApdu") { isoDep ->
+      ApduExchange.send(frame, io::requireConnected) { apdu ->
+        IoTimingRecorder.frame { isoDep.transceive(apdu) }
+      }
+    }
   }
 
   companion object : HybridIsoDepSpec.Companion

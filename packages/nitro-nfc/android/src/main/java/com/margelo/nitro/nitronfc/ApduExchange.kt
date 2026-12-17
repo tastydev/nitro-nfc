@@ -18,7 +18,7 @@ internal object ApduExchange {
   private const val INS_GET_RESPONSE = 0xC0
   private const val MAX_GET_RESPONSE_ROUNDS = 64
 
-  fun send(frame: ApduFrame, transceive: (ByteArray) -> ByteArray): ApduResponse {
+  fun send(frame: ApduFrame, requireConnected: () -> Unit, transceive: (ByteArray) -> ByteArray): ApduResponse {
     val data = ByteArrayOutputStream()
     val continuationCla = getResponseCla(frame.cla)
     var request = frame
@@ -34,6 +34,7 @@ internal object ApduExchange {
       if (sw1 == SW1_WRONG_LENGTH && !correctedLe) {
         correctedLe = true
         request = request.withLe(lengthOf(sw2))
+        requireConnected()
         response = transceive(request.encode())
         continue
       }
@@ -42,6 +43,7 @@ internal object ApduExchange {
         rounds++
         correctedLe = false
         request = ApduFrame(continuationCla, INS_GET_RESPONSE, 0, 0, null, lengthOf(sw2))
+        requireConnected()
         response = transceive(request.encode())
         continue
       }

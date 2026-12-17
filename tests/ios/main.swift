@@ -30,13 +30,35 @@ for initialCorrection in [false, true] {
     ApduReply(data: Data([2]), sw1: 0x90, sw2: 0),
   ]
   if initialCorrection { replies.insert(ApduReply(data: Data(), sw1: 0x6C, sw2: 8), at: 0) }
-  let answer = try ApduExchange.send(command) { frame in
+  var checks = 0
+  let answer = try ApduExchange.send(command, requireConnected: { checks += 1 }) { frame in
     sent.append(frame)
     return replies.removeFirst()
   }
+  precondition(checks == sent.count - 1)
   precondition(sent.suffix(2).map(\.ins) == [0xC0, 0xC0])
   precondition(sent.suffix(2).map(\.le) == [4, 2])
   precondition(answer.data.bytes == Data([1, 2]) && answer.statusWord == 0x9000)
+}
+
+for stopAfter in [3, 2, 1] {
+  var active = true
+  let replies: [(UInt8, UInt8)] = [(0x6C, 8), (0x61, 4), (0x6C, 2), (0x90, 0)]
+  var sent = 0
+  let result = Result {
+    try ApduExchange.send(command, requireConnected: {
+      if !active { throw NfcError(.sessionInvalidated, "Stopped") }
+    }) { _ in
+      let (sw1, sw2) = replies[sent]
+      sent += 1
+      if sent == stopAfter { active = false }
+      return ApduReply(data: Data(), sw1: sw1, sw2: sw2)
+    }
+  }
+  precondition(sent == stopAfter, "Stopped after \(stopAfter) APDUs but sent \(sent)")
+  guard case .failure(let error as NfcError) = result, error.code == .sessionInvalidated else {
+    fatalError("Expected session-invalidated")
+  }
 }
 
 var batch = DiscoveryBatch(requiredTechnology: .isoDep)

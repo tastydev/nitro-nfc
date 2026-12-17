@@ -16,12 +16,34 @@ fun main() {
     val sent = mutableListOf<Pair<Int, Int>>()
     val replies = mutableListOf(byteArrayOf(1, 0x61, 4), byteArrayOf(0x6C, 2), byteArrayOf(2, 0x90.toByte(), 0))
     if (initialCorrection) replies.add(0, byteArrayOf(0x6C, 8))
-    val answer = ApduExchange.send(command) {
+    var checks = 0
+    val answer = ApduExchange.send(command, { checks++ }) {
       sent.add((it[1].toInt() and 255) to it.last().toInt())
       replies.removeFirst()
     }
+    check(checks == sent.size - 1)
     check(sent.takeLast(2) == listOf(0xC0 to 4, 0xC0 to 2))
     check(answer.data.bytes.contentEquals(byteArrayOf(1, 2)) && answer.statusWord == 0x9000.toDouble())
+  }
+
+  // Stop during each exchange that would normally cause another command.
+  for (stopAfter in listOf(3, 2, 1)) {
+    var active = true
+    val radio = Radio()
+    val connection = TagConnection { active }
+    val io = TechnologyIo(radio, NfcTechnology.ISO_DEP, connection)
+    io.connect().result!!.getOrThrow()
+    val replies = listOf(byteArrayOf(0x6C, 8), byteArrayOf(0x61, 4), byteArrayOf(0x6C, 2), byteArrayOf(0x90.toByte(), 0))
+    var sent = 0
+    val result = io.run("sendApdu") {
+      ApduExchange.send(command, io::requireConnected) {
+        val reply = replies[sent++]
+        if (sent == stopAfter) active = false
+        reply
+      }
+    }.result!!
+    check(sent == stopAfter) { "Stopped after $stopAfter APDUs but sent $sent" }
+    check((result.exceptionOrNull() as? NfcException)?.errorCode == NfcErrorCode.SESSION_INVALIDATED)
   }
 
   val cancelled = HybridNfcReaderSession(NfcReaderSessionOptions())
