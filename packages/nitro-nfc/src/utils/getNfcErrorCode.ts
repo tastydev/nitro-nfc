@@ -1,19 +1,6 @@
-import type { NfcErrorCode } from '../types/NfcErrorCode'
+import { nfcErrorCodes, type NfcErrorCode } from '../types/NfcErrorCode'
 
-const errorCodes: ReadonlySet<string> = new Set<NfcErrorCode>([
-  'tag-lost',
-  'io-failure',
-  'not-connected',
-  'authentication-failed',
-  'not-writable',
-  'message-too-large',
-  'invalid-argument',
-  'session-active',
-  'session-invalidated',
-  'not-enabled',
-  'not-supported',
-  'timeout',
-])
+const errorCodes: ReadonlySet<string> = new Set(nfcErrorCodes)
 const codePattern = /\[nitro-nfc:([a-z-]+)\]/
 
 /**
