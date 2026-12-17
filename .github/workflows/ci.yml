@@ -37,6 +37,15 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: JS regression tests
+        run: bun test tests/
+
+      - name: Kotlin regression tests
+        run: bash tests/android/run.sh
+
+      - name: Swift regression tests
+        run: bash tests/ios/run.sh
+
       - name: Check package contents
         run: bun run check:package
 

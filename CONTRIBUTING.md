@@ -167,3 +167,7 @@ To test a release without publishing, run the Release workflow manually (`workfl
 - `README.md` and `LICENSE`
 
 Consuming apps regenerate the bindings with their own `nitro-ui prepare`, so the shipped `nitrogen/generated` only matters before that first prepare. `bun run check:package` fails if anything required is missing or local files leak in.
+
+## NFC regression tests
+
+Run `bun test tests/`, `bash tests/android/run.sh` and `bash tests/ios/run.sh` from the root. The host tests need a JDK, `kotlinc` and Swift 6. They compile the production exchange logic against local stand-ins for the radio and generated bindings. They do not require a device. Check actual NFC discovery, cancellation and tag writes on physical devices before release.

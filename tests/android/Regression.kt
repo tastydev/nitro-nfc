@@ -1,0 +1,81 @@
+package com.margelo.nitro.nitronfc
+
+import android.content.Intent
+import android.nfc.tech.TagTechnology
+import com.margelo.nitro.core.*
+
+private class Radio : TagTechnology {
+  var connected = false
+  override fun connect() { connected = true }
+  override fun close() { connected = false }
+}
+
+fun main() {
+  val command = ApduFrame(0, 0xA4, 0, 0, null, 10)
+  for (initialCorrection in listOf(false, true)) {
+    val sent = mutableListOf<Pair<Int, Int>>()
+    val replies = mutableListOf(byteArrayOf(1, 0x61, 4), byteArrayOf(0x6C, 2), byteArrayOf(2, 0x90.toByte(), 0))
+    if (initialCorrection) replies.add(0, byteArrayOf(0x6C, 8))
+    val answer = ApduExchange.send(command) {
+      sent.add((it[1].toInt() and 255) to it.last().toInt())
+      replies.removeFirst()
+    }
+    check(sent.takeLast(2) == listOf(0xC0 to 4, 0xC0 to 2))
+    check(answer.data.bytes.contentEquals(byteArrayOf(1, 2)) && answer.statusWord == 0x9000.toDouble())
+  }
+
+  val cancelled = HybridNfcReaderSession(NfcReaderSessionOptions())
+  val first = cancelled.start()
+  val second = cancelled.start()
+  cancelled.stop(null)
+  check(first.result!!.isFailure && second.result!!.isFailure)
+
+  val activity = com.margelo.nitro.renderer.AndroidHost.activity
+  val session = HybridNfcReaderSession(NfcReaderSessionOptions(NfcTechnology.ISO_DEP))
+  val pending = session.start()
+  check(pending.result == null && session.start() === pending)
+  ReaderModeController.onResume(activity)
+  check(pending.result!!.isSuccess)
+  ReaderModeController.onPause(activity)
+  val resumed = session.start()
+  check(resumed.result == null && resumed === session.start())
+  ReaderModeController.onResume(activity)
+  check(resumed.result!!.isSuccess)
+  var deliveries = 0
+  session.addOnTagDiscoveredListener(Callback { deliveries++ })
+  session.onTagDiscovered(android.nfc.Tag(NfcTechnology.NDEF))
+  check(deliveries == 0)
+  session.onTagDiscovered(android.nfc.Tag(NfcTechnology.ISO_DEP))
+  check(deliveries == 1)
+  check(session.start().result!!.isSuccess)
+  session.stop(null)
+  check(session.start().result!!.isFailure)
+
+  val wrappers = mutableListOf<HybridNfcTag>()
+  repeat(10) { BackgroundNdefDispatcher.addListener(Callback { _, tag -> wrappers.add(tag as HybridNfcTag) }) }
+  BackgroundNdefDispatcher.handleNewIntent(Intent())
+  check(wrappers.size == 10 && wrappers.distinct().size == 1)
+  BackgroundNdefDispatcher.close()
+  check(wrappers.first().releases == 1 && !wrappers.first().active())
+
+  var active = true
+  var fail = true
+  val radio = Radio()
+  val io = TechnologyIo(radio, NfcTechnology.ISO_DEP, TagConnection { active }, TimeoutTechnology({ 100 }) { check(!fail) })
+  check(io.setTimeout(250.0).result!!.isSuccess)
+  check(io.connect().result!!.isFailure && !io.isConnected && !radio.connected)
+  fail = false
+  check(io.connect().result!!.isSuccess)
+  fail = true
+  check(io.setTimeout(500.0).result!!.isFailure && io.timeoutMs == 250.0)
+
+  var calls = 0
+  fun batch(n: Int, bytes: Int) = io.transceiveMany(Array(n) { ArrayBuffer(ByteArray(bytes)) }, null) { _, data ->
+    calls++
+    active = false
+    data
+  }.result!!
+  check(batch(257, 0).isFailure && batch(2, 524289).isFailure && calls == 0)
+  check(batch(256, 4096).isFailure && calls == 1)
+  println("Kotlin NFC regressions passed")
+}
