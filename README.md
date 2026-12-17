@@ -163,7 +163,11 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
 }, { timeoutMs: 5000, technology: NfcTechnology.IsoDep })
 ```
 
+The one-shot technology filter runs during native discovery. A session can also set `requiredTechnology` directly. On iOS, polling resumes only when the entire detection has no matching tag. If the callback throws, the caller receives the original error. The iOS sheet shows “NFC operation failed.” unless you supply display-safe text in `failureMessage`.
+
 ## API
+
+`transceiveMany` accepts up to 256 frames and 1 MiB of command data per batch. Split larger requests into batches. Stopping a session prevents subsequent exchanges at the next frame boundary. An exchange already in progress may finish.
 
 - **`Nfc`** (static)
   - Capability checks: `isSupported`, `isMifareClassicSupported`, `isEnabled()`.
@@ -240,6 +244,7 @@ const response = await withNfcTag(defaultNfcReaderSessionOptions, (tag) => {
 | `technology`, `operation` | Which handle method ran, such as `IsoDep` and `sendApdu`. |
 | `queuedMs` | Time from the call until the NFC thread started it, including waiting behind earlier operations. |
 | `durationMs` | Time on the NFC thread: radio time plus native processing. |
+| `timingId` | Optional string passed as the second argument to `transceive` or `transceiveMany`. Use a unique, non-sensitive value since all timing listeners receive it. |
 | `frameDurationsMs` | One entry per radio exchange: each frame of `transceive`/`transceiveMany`, each APDU of `sendApdu` (including GET RESPONSE), each command of `readPageRange`, `readBlocks` and `readSector`. |
 | `succeeded` | Whether the operation succeeded. |
 
