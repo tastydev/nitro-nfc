@@ -47,6 +47,48 @@ test('one shot asks native discovery to filter and ignores duplicate deliveries'
   expect(operation).toHaveBeenCalledTimes(1)
 })
 
+test('one shot forwards inherited session getters with the original receiver and filter', async () => {
+  class Options {
+    #poll = [1, 2]
+    get technologies() {
+      return this.#poll
+    }
+    get skipNdefCheck() {
+      return false
+    }
+    get playPlatformSounds() {
+      return true
+    }
+    get presenceCheckDelayMs() {
+      return 120
+    }
+    get alertMessage() {
+      return 'Scan'
+    }
+    get ndefOnly() {
+      return false
+    }
+    get requiredTechnology() {
+      return 1
+    }
+  }
+  const session = reader()
+  const options = new Options()
+  const result = withNfcTag(options, async (tag) => tag, { technology: 0 })
+  session.addOnTagDiscoveredListener.mock.calls[0][0]('tag')
+  await result
+  expect(createReaderSession).toHaveBeenLastCalledWith({
+    technologies: [1, 2],
+    skipNdefCheck: false,
+    playPlatformSounds: true,
+    presenceCheckDelayMs: 120,
+    alertMessage: 'Scan',
+    ndefOnly: false,
+    requiredTechnology: 0,
+  })
+  expect(options.requiredTechnology).toBe(1)
+})
+
 test('the sheet only sees display-safe errors, caller receives original rejection', async () => {
   for (const failureMessage of [undefined, 'Try again']) {
     const session = reader()

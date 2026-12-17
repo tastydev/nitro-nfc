@@ -61,7 +61,18 @@ export async function withNfcTag<Result>(
   options: WithNfcTagOptions = {},
 ): Promise<Result> {
   const session = Nfc.createReaderSession(
-    options.technology === undefined ? sessionOptions : { ...sessionOptions, requiredTechnology: options.technology },
+    options.technology === undefined
+      ? sessionOptions
+      : {
+          // Read through the original receiver so inherited getters can access private fields.
+          technologies: sessionOptions.technologies,
+          skipNdefCheck: sessionOptions.skipNdefCheck,
+          playPlatformSounds: sessionOptions.playPlatformSounds,
+          presenceCheckDelayMs: sessionOptions.presenceCheckDelayMs,
+          alertMessage: sessionOptions.alertMessage,
+          ndefOnly: sessionOptions.ndefOnly,
+          requiredTechnology: options.technology,
+        },
   )
   let tag: NfcTag
   try {
