@@ -167,7 +167,7 @@ The one-shot technology filter runs during native discovery. A session can also 
 
 ## API
 
-`transceiveMany` accepts up to 256 frames and 1 MiB of command data per batch. Split larger requests into batches. Stopping a session prevents subsequent exchanges at the next frame boundary. An exchange already in progress may finish.
+**Breaking change** — `transceiveMany` rejects batches exceeding 256 frames or 1 MiB of command data with `invalid-argument`. Split larger requests into batches that meet both limits. Stopping a session prevents subsequent exchanges at the next frame boundary. An exchange already in progress may finish.
 
 - **`Nfc`** (static)
   - Capability checks: `isSupported`, `isMifareClassicSupported`, `isEnabled()`.
