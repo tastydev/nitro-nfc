@@ -94,12 +94,25 @@ NFC needs a physical iPhone. The Simulator builds the app, but `Nfc.isSupported`
 <key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
 <array>
   <string>D2760000850101</string>
+  <string>D2760001448000</string>
+  <string>D27600014601</string>
+  <string>D27600014606</string>
+  <string>D27600000102</string>
+  <string>A000000167455349474E</string>
+  <string>D27600006601</string>
+  <string>D27600014602</string>
+  <string>E828BD080FA000000167455349474E</string>
+  <string>E828BD080FD27600006601</string>
+  <string>D27600014603</string>
 </array>
 <key>com.apple.developer.nfc.readersession.felica.systemcodes</key>
 <array>
   <string>12FC</string>
+  <string>0003</string>
 </array>
 ```
+
+Besides the NDEF entries, the example app lists the applications of German health cards (eGK, HBA) and the FeliCa system code `0003` of Japanese transit cards such as Suica. List only the identifiers your app uses.
 
 An app that only reads and writes NDEF can skip steps 3 and 4 and set `ndefOnly: true` in its session options.
 
