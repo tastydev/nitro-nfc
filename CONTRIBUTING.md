@@ -86,7 +86,7 @@ Notes:
 
 A reload, or a finished Activity, closes the JavaScript runtime without running React cleanups. The Kotlin singletons would otherwise keep that runtime's listeners and its reader session, so the next runtime could not start a session. `ListenerSet`, `ReaderModeController` and `BackgroundNdefDispatcher` register with `RuntimeResources`, which closes them with the runtime: listeners are dropped, and session, launch and background tags release their connections and reject further I/O. `ignoreUntilRemoved` and the I/O timing events check its `generation`, so they never reach a runtime that did not ask for them.
 
-`RuntimeResources` is `internal` in the NitroUI SDK, not a public API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.6.0 has no public equivalent. This is why each nitro-nfc minor version supports one NitroUI minor line, the one with the same number: nitro-nfc 0.6.x requires NitroUI 0.6.x. That line is the `nitro-ui-renderer` peer range in `packages/nitro-nfc/package.json`.
+`RuntimeResources` is `internal` in the NitroUI SDK, not a public API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.6.1 has no public equivalent. This is why each nitro-nfc minor version supports one NitroUI minor line, the one with the same number: nitro-nfc 0.6.x requires NitroUI 0.6.x. That line is the `nitro-ui-renderer` peer range in `packages/nitro-nfc/package.json`.
 
 When upgrading the SDK:
 
