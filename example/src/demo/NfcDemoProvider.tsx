@@ -75,6 +75,7 @@ interface NfcDemo {
   toggleScanning: () => void
   isReaderActive: boolean
   snapshot: TagSnapshot | undefined
+  isCurrentTag: (tag: NfcTag) => boolean
   updateSnapshot: (update: (snapshot: TagSnapshot) => TagSnapshot) => void
   /** On iOS every action scans its own tag. On Android it runs on the last tag, so one must have been scanned. */
   canRunOnTag: boolean
@@ -122,6 +123,8 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
   const adapter = useMemo(() => ({ isSupported, isEnabled, state }), [isSupported, isEnabled, state])
   const [settings, setSettings] = useState(defaultReaderSettings)
   const [isScanning, setIsScanning] = useState(false)
+  const latestTag = useRef<NfcTag | undefined>(undefined)
+  const isCurrentTag = useCallback((tag: NfcTag) => latestTag.current === tag, [])
   const [snapshot, setSnapshot] = useState<TagSnapshot | undefined>(undefined)
   const [events, setEvents] = useState<ActivityEvent[]>([])
   const [isTimingEnabled, setTimingEnabled] = useState(false)
@@ -141,6 +144,7 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
    * cannot change. A tag scanned again by an iOS action keeps everything.
    */
   const adoptTag = useCallback((tag: NfcTag, isNewDiscovery: boolean, message?: NdefMessage) => {
+    latestTag.current = tag
     setSnapshot((previous) => {
       const idHex = compactHex(tag.id)
       const isSameTag = previous !== undefined && idHex !== '' && previous.idHex === idHex
@@ -331,6 +335,7 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
       toggleScanning: () => setIsScanning((previous) => !previous),
       isReaderActive: session.isActive,
       snapshot,
+      isCurrentTag,
       updateSnapshot,
       canRunOnTag: isIOS ? adapter.isSupported : snapshot !== undefined,
       runOnTag,
@@ -347,6 +352,7 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
       isScanning,
       session.isActive,
       snapshot,
+      isCurrentTag,
       updateSnapshot,
       runOnTag,
       isTimingEnabled,

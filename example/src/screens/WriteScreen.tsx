@@ -7,6 +7,7 @@ import { useNfcDemo, type TagAction } from '../demo/NfcDemoProvider'
 import { explainMissingNdef, isIOS, NO_NDEF_ON_TAG } from '../demo/readerSettings'
 import type { TabRoutes } from '../navigation'
 import { describeNdefRecord } from '../nfc/describeNdefRecord'
+import { lockConfirmedTag, type LockConfirmation } from '../nfc/lockConfirmation'
 import { byteCharacter, describeNdefLayout, type NdefByteRole } from '../nfc/ndefLayout'
 import { colors } from '../theme'
 import { ApiLabel } from '../ui/ApiLens'
@@ -192,19 +193,25 @@ function SecondaryButton({
 /** Builds an NDEF record, shows its encoding offline, then writes it to a tag. */
 export function WriteScreen() {
   const navigation = useNavigation<TabNavigationProp<TabRoutes>>()
-  const { snapshot, settings, canRunOnTag, runOnTag, updateSnapshot } = useNfcDemo()
+  const { snapshot, isCurrentTag, settings, canRunOnTag, runOnTag, updateSnapshot } = useNfcDemo()
   const [kind, setKind] = useState<RecordKind>('text')
   const [values, setValues] = useState(initialValues)
   const [isBusy, setIsBusy] = useState(false)
-  const [isLockArmed, setIsLockArmed] = useState(false)
+  const [confirmation, setConfirmation] = useState<LockConfirmation | undefined>(undefined)
+  const target = isIOS ? undefined : snapshot?.tag
+  const isLockArmed = confirmation !== undefined && confirmation.target === target
   const definition = kinds[kind]
   const draft = useMemo(() => encodeDraft(kind, values), [kind, values])
 
   useEffect(() => {
-    if (!isLockArmed) return undefined
-    const timer = setTimeout(() => setIsLockArmed(false), LOCK_CONFIRM_MS)
+    if (!confirmation) return undefined
+    if (confirmation.target !== target) {
+      setConfirmation(undefined)
+      return undefined
+    }
+    const timer = setTimeout(() => setConfirmation(undefined), Math.max(0, confirmation.expiresAt - performance.now()))
     return () => clearTimeout(timer)
-  }, [isLockArmed])
+  }, [confirmation, target])
 
   const lastNdef = snapshot?.tag.getNdef()
   // Android writes to the last tag, so it needs one with NDEF. iOS scans a tag for each write.
@@ -244,21 +251,16 @@ export function WriteScreen() {
   }
   const erase = () => writeMessage({ records: [NdefCodec.createEmptyRecord()] }, 'Erased the tag', 'one empty record')
   const lock = async () => {
-    if (!isLockArmed) {
-      setIsLockArmed(true)
+    if (!isIOS && (!target || !isCurrentTag(target))) return
+    if (!isLockArmed || performance.now() >= confirmation.expiresAt) {
+      setConfirmation({ target, expiresAt: performance.now() + LOCK_CONFIRM_MS })
       return
     }
-    setIsLockArmed(false)
+    setConfirmation(undefined)
     await run({
       label: 'Lock',
       api: 'ndef.makeReadOnly()',
-      run: async (tag) => {
-        const ndef = requireNdef(tag)
-        if (!ndef.canMakeReadOnly) throw new Error('This tag cannot be made read-only.')
-        const locked = await withTechnology(ndef, (handle) => handle.makeReadOnly())
-        if (!locked) throw new Error('The tag refused to lock.')
-        return locked
-      },
+      run: (tag) => lockConfirmedTag(confirmation, tag, isCurrentTag, requireNdef),
       done: () => ({ title: 'Locked the tag', detail: 'It is read-only for good.' }),
     })
   }
