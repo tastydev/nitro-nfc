@@ -47,7 +47,6 @@
     "cpp",
     "ios",
     "android/src",
-    "nitrogen/generated",
     "Package.swift",
     "nitro.json",
     "README.md",

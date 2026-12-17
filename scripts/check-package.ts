@@ -1,6 +1,6 @@
 // Packs packages/nitro-nfc into .release/ exactly as the release workflow publishes it, then checks the
-// tarball: everything a NitroUI app needs to build the module is there, nothing local leaked in, and the
-// manifest has no workspace-only version protocols left. Prints the tarball path on success.
+// tarball: everything a NitroUI app needs to build the module is there, nothing local or generated leaked
+// in, and the manifest has no workspace-only version protocols left. Prints the tarball path on success.
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -34,21 +34,19 @@ const requiredFiles = [
   'package/cpp/core/NdefMessageDecoder.cpp',
   'package/ios/HybridNfc.swift',
   'package/android/src/main/java/com/margelo/nitro/nitronfc/HybridNfc.kt',
-  'package/nitrogen/generated/shared/javascript/Nfc.cjs',
-  'package/nitrogen/generated/shared/javascript/Nfc.d.cts',
 ]
 for (const file of requiredFiles) {
   if (!files.has(file)) problems.push(`missing ${file}`)
 }
-const requiredDirectories = [
-  'package/nitrogen/generated/android/',
-  'package/nitrogen/generated/apple/',
-  'package/nitrogen/generated/shared/c++/',
+// The app's `nitro-ui prepare` generates the bindings into the installed package, so none are packed.
+const forbidden = [
+  /^package\/nitrogen\//,
+  /\/node_modules\//,
+  /\/\.build\//,
+  /\/\.swiftpm\//,
+  /\.DS_Store$/,
+  /^package\/tsconfig\.json$/,
 ]
-for (const directory of requiredDirectories) {
-  if (!paths.some((path) => path.startsWith(directory))) problems.push(`missing ${directory}`)
-}
-const forbidden = [/\/node_modules\//, /\/\.build\//, /\/\.swiftpm\//, /\.DS_Store$/, /^package\/tsconfig\.json$/]
 for (const path of paths) {
   if (forbidden.some((pattern) => pattern.test(path))) problems.push(`unexpected ${path}`)
 }
