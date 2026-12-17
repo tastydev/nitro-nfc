@@ -159,14 +159,13 @@ To test a release without publishing, run the Release workflow manually (`workfl
 
 ### What gets published
 
-`scripts/prepack.ts` runs before every pack. It regenerates `nitrogen/generated` and copies the root `README.md` and `LICENSE` into the package. The tarball contains:
+`scripts/prepack.ts` runs before every pack. It copies the root `README.md` and `LICENSE` into the package. The tarball contains:
 
 - `src`, `cpp`, `ios`, `android/src`
-- `nitrogen/generated`
 - `Package.swift` and `nitro.json`
 - `README.md` and `LICENSE`
 
-Consuming apps regenerate the bindings with their own `nitro-ui prepare`, so the shipped `nitrogen/generated` only matters before that first prepare. `bun run check:package` fails if anything required is missing or local files leak in.
+`nitrogen/generated` is not published. Every consuming app generates the bindings into the installed package with its own `nitro-ui prepare`: its `postinstall`, and the CLI's `ios` and `android` commands. The CLI regenerates whenever the bindings are missing, and on an app's first prepare. Until then the `#nitro/*` imports in `src/specs` do not resolve, so the app cannot typecheck or bundle. `bun run check:package` fails if anything required is missing, or if generated or local files leak in.
 
 ## NFC regression tests
 
