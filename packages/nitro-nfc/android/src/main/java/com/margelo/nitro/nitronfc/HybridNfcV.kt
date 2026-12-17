@@ -28,12 +28,12 @@ class HybridNfcV internal constructor(platform: NfcV, uid: ByteArray, connection
 
   override fun close(): Promise<Unit> = io.close()
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { nfcV, frame -> nfcV.transceive(frame) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { nfcV, frame -> nfcV.transceive(frame) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { nfcV, frame -> nfcV.transceive(frame) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { nfcV, frame -> nfcV.transceive(frame) }
   }
 
   override fun sendRequest(request: NfcVRequest): Promise<ArrayBuffer> {

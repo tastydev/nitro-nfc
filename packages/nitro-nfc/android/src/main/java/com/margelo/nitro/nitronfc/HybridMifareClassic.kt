@@ -30,12 +30,12 @@ class HybridMifareClassic internal constructor(private val platform: MifareClass
 
   override fun setTimeout(timeoutMs: Double): Promise<Unit> = io.setTimeout(timeoutMs)
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { classic, frame -> classic.transceive(frame) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { classic, frame -> classic.transceive(frame) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { classic, frame -> classic.transceive(frame) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { classic, frame -> classic.transceive(frame) }
   }
 
   override fun getBlockCountInSector(sector: Double): Double {

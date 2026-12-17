@@ -26,11 +26,11 @@ internal object IoTimingRecorder {
   }
 
   /** When an operation was called, and by which runtime. */
-  class Call(val calledAtNanos: Long, val runtimeGeneration: Long)
+  class Call(val calledAtNanos: Long, val runtimeGeneration: Long, val timingId: String?)
 
   /** The [Call] to pass to [measure], taken on the calling (main) thread, or `null` when not recording. */
-  fun startCall(): Call? {
-    return if (isRecording) Call(System.nanoTime(), RuntimeResources.generation) else null
+  fun startCall(timingId: String? = null): Call? {
+    return if (isRecording) Call(System.nanoTime(), RuntimeResources.generation, timingId) else null
   }
 
   /** Runs [block] on the NFC thread and reports its timing when a listener exists. */
@@ -54,6 +54,7 @@ internal object IoTimingRecorder {
         millisecondsBetween(startedAt, endedAt),
         recordedFrames.toDoubleArray(),
         succeeded,
+        call.timingId,
       )
       mainHandler.post {
         // After a reload the listeners belong to a runtime that did not call this operation.

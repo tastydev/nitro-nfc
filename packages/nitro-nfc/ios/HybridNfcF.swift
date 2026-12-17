@@ -32,12 +32,12 @@ final class HybridNfcF: HybridNfcFSpec {
 
   func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { return io.setTimeout(timeoutMs) }
 
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> {
-    return io.transceive(data) { [tag] packet in try Self.send(packet, tag) }
+  func transceive(data: ArrayBuffer, timingId: String?) throws -> any Promise<ArrayBuffer> {
+    return io.transceive(data, timingId: timingId) { [tag] packet in try Self.send(packet, tag) }
   }
 
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> {
-    return io.transceiveMany(commands) { [tag] packet in try Self.send(packet, tag) }
+  func transceiveMany(commands: [ArrayBuffer], timingId: String?) throws -> any Promise<[ArrayBuffer]> {
+    return io.transceiveMany(commands, timingId: timingId) { [tag] packet in try Self.send(packet, tag) }
   }
 
   private static func send(_ packet: Data, _ tag: any NFCFeliCaTag) throws -> Data {

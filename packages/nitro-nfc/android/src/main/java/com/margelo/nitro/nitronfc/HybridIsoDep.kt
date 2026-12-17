@@ -38,12 +38,12 @@ class HybridIsoDep internal constructor(
 
   override fun setTimeout(timeoutMs: Double): Promise<Unit> = io.setTimeout(timeoutMs)
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { isoDep, frame -> isoDep.transceive(frame) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { isoDep, frame -> isoDep.transceive(frame) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { isoDep, frame -> isoDep.transceive(frame) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { isoDep, frame -> isoDep.transceive(frame) }
   }
 
   override fun sendApdu(command: ApduCommand): Promise<ApduResponse> {

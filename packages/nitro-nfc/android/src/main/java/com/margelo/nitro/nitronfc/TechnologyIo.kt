@@ -31,8 +31,9 @@ internal class TechnologyIo<T : TagTechnology>(
 
   fun connect(): Promise<Unit> {
     return submit("connect") {
+      val wasConnected = isConnected
       connection.connect(platform)
-      applyTimeout()
+      if (!wasConnected) applyTimeout()
     }
   }
 
@@ -44,28 +45,37 @@ internal class TechnologyIo<T : TagTechnology>(
   fun setTimeout(timeoutMs: Double): Promise<Unit> {
     return submit<Unit>("setTimeout") {
       val value = NumberArguments.toInt(timeoutMs, "The timeout", 1, Int.MAX_VALUE)
-      configuredTimeoutMs = value
       if (connection.isConnected(platform)) timeoutTechnology?.set(value)
+      configuredTimeoutMs = value
     }
   }
 
   /** Runs [block] on the I/O thread once the handle is connected. */
-  fun <R> run(operation: String, block: (T) -> R): Promise<R> {
-    return submit(operation) {
+  fun <R> run(operation: String, timingId: String? = null, block: (T) -> R): Promise<R> {
+    return submit(operation, timingId) {
       connection.requireConnected(platform)
       block(platform)
     }
   }
 
-  fun transceive(data: ArrayBuffer, exchange: (T, ByteArray) -> ByteArray): Promise<ArrayBuffer> {
+  fun transceive(data: ArrayBuffer, timingId: String?, exchange: (T, ByteArray) -> ByteArray): Promise<ArrayBuffer> {
     val frame = data.toByteArray()
-    return run("transceive") { ArrayBuffer.copy(IoTimingRecorder.frame { exchange(it, frame) }) }
+    return run("transceive", timingId) { ArrayBuffer.copy(IoTimingRecorder.frame { exchange(it, frame) }) }
   }
 
-  fun transceiveMany(commands: Array<ArrayBuffer>, exchange: (T, ByteArray) -> ByteArray): Promise<Array<ArrayBuffer>> {
+  fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?, exchange: (T, ByteArray) -> ByteArray): Promise<Array<ArrayBuffer>> {
+    if (commands.size > 256 || commands.sumOf { it.size.toLong() } > 1_048_576L) {
+      return Promise.rejected(NfcException(NfcErrorCode.INVALID_ARGUMENT, "A batch accepts up to 256 frames and 1 MiB."))
+    }
     val frames = commands.map { it.toByteArray() }
-    return run("transceiveMany") { platform ->
-      return@run frames.map { frame -> ArrayBuffer.copy(IoTimingRecorder.frame { exchange(platform, frame) }) }.toTypedArray()
+    return run("transceiveMany", timingId) { exchangeBatch(frames, exchange) }
+  }
+
+  private fun exchangeBatch(frames: List<ByteArray>, exchange: (T, ByteArray) -> ByteArray): Array<ArrayBuffer> {
+    return Array(frames.size) { index ->
+      connection.requireConnected(platform)
+      val response = IoTimingRecorder.frame { exchange(platform, frames[index]) }
+      ArrayBuffer.copy(response)
     }
   }
 
@@ -77,11 +87,17 @@ internal class TechnologyIo<T : TagTechnology>(
 
   private fun applyTimeout() {
     val value = configuredTimeoutMs ?: return
-    timeoutTechnology?.set(value)
+    try {
+      timeoutTechnology?.set(value)
+    } catch (error: Throwable) {
+      // The caller sees a failed connect, so it cannot be expected to close this handle.
+      runCatching { connection.close(platform) }
+      throw error
+    }
   }
 
-  private fun <R> submit(operation: String, block: () -> R): Promise<R> {
-    val call = IoTimingRecorder.startCall()
+  private fun <R> submit(operation: String, timingId: String? = null, block: () -> R): Promise<R> {
+    val call = IoTimingRecorder.startCall(timingId)
     return Promise.parallel(NfcIoExecutor) {
       IoTimingRecorder.measure(technology, operation, call) {
         try {

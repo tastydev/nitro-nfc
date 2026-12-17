@@ -27,12 +27,12 @@ class HybridMifareUltralight internal constructor(platform: MifareUltralight, co
 
   override fun setTimeout(timeoutMs: Double): Promise<Unit> = io.setTimeout(timeoutMs)
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { ultralight, frame -> ultralight.transceive(frame) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { ultralight, frame -> ultralight.transceive(frame) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { ultralight, frame -> ultralight.transceive(frame) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { ultralight, frame -> ultralight.transceive(frame) }
   }
 
   override fun readPages(pageOffset: Double): Promise<ArrayBuffer> {

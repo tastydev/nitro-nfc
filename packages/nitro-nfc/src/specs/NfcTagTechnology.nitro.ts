@@ -42,12 +42,13 @@ export declare class NfcTransceiver extends NfcTagTechnology {
    */
   readonly maxTransceiveLength: number
   /**
-   * Sends one raw frame and returns the tag's response. The platform adds CRCs.
+   * Sends one raw frame and returns the tag's response. The platform adds CRCs. Optional timingId is echoed in NfcIoTiming.
    */
-  transceive(data: ArrayBuffer): Promise<ArrayBuffer>
+  transceive(data: ArrayBuffer, timingId?: string): Promise<ArrayBuffer>
   /**
    * Sends several raw frames in order on the native I/O thread, without returning to JavaScript
-   * between them. Stops and rejects at the first failure.
+   * between them. Maximum 256 frames and 1 MiB of commands. Stops on failure or session
+   * cancellation between exchanges. Optional timingId is echoed in NfcIoTiming.
    */
-  transceiveMany(commands: ArrayBuffer[]): Promise<ArrayBuffer[]>
+  transceiveMany(commands: ArrayBuffer[], timingId?: string): Promise<ArrayBuffer[]>
 }

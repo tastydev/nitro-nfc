@@ -37,12 +37,12 @@ final class HybridNfcV: HybridNfcVSpec {
 
   func close() throws -> any Promise<Void> { return io.close() }
 
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> {
-    return io.transceive(data) { [tag] frame in try tag.transceiveBlocking(frame) }
+  func transceive(data: ArrayBuffer, timingId: String?) throws -> any Promise<ArrayBuffer> {
+    return io.transceive(data, timingId: timingId) { [tag] frame in try tag.transceiveBlocking(frame) }
   }
 
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> {
-    return io.transceiveMany(commands) { [tag] frame in try tag.transceiveBlocking(frame) }
+  func transceiveMany(commands: [ArrayBuffer], timingId: String?) throws -> any Promise<[ArrayBuffer]> {
+    return io.transceiveMany(commands, timingId: timingId) { [tag] frame in try tag.transceiveBlocking(frame) }
   }
 
   func sendRequest(request: NfcVRequest) throws -> any Promise<ArrayBuffer> {

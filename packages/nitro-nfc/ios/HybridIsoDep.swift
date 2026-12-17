@@ -42,12 +42,12 @@ final class HybridIsoDep: HybridIsoDepSpec {
 
   func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { return io.setTimeout(timeoutMs) }
 
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> {
-    return io.transceive(data) { [transport] frame in try Self.transceive(frame, transport) }
+  func transceive(data: ArrayBuffer, timingId: String?) throws -> any Promise<ArrayBuffer> {
+    return io.transceive(data, timingId: timingId) { [transport] frame in try Self.transceive(frame, transport) }
   }
 
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> {
-    return io.transceiveMany(commands) { [transport] frame in try Self.transceive(frame, transport) }
+  func transceiveMany(commands: [ArrayBuffer], timingId: String?) throws -> any Promise<[ArrayBuffer]> {
+    return io.transceiveMany(commands, timingId: timingId) { [transport] frame in try Self.transceive(frame, transport) }
   }
 
   func sendApdu(command: ApduCommand) throws -> any Promise<ApduResponse> {

@@ -27,12 +27,12 @@ class HybridNfcA internal constructor(platform: NfcA, connection: TagConnection)
 
   override fun setTimeout(timeoutMs: Double): Promise<Unit> = io.setTimeout(timeoutMs)
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { nfcA, frame -> nfcA.transceive(frame) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { nfcA, frame -> nfcA.transceive(frame) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { nfcA, frame -> nfcA.transceive(frame) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { nfcA, frame -> nfcA.transceive(frame) }
   }
 
   companion object : HybridNfcASpec.Companion

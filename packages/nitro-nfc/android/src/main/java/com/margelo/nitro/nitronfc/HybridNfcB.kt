@@ -23,12 +23,12 @@ class HybridNfcB internal constructor(platform: NfcB, connection: TagConnection)
 
   override fun close(): Promise<Unit> = io.close()
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { nfcB, frame -> nfcB.transceive(frame) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { nfcB, frame -> nfcB.transceive(frame) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { nfcB, frame -> nfcB.transceive(frame) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { nfcB, frame -> nfcB.transceive(frame) }
   }
 
   companion object : HybridNfcBSpec.Companion

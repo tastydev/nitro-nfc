@@ -30,12 +30,12 @@ class HybridNfcF internal constructor(platform: NfcF, connection: TagConnection)
 
   override fun setTimeout(timeoutMs: Double): Promise<Unit> = io.setTimeout(timeoutMs)
 
-  override fun transceive(data: ArrayBuffer): Promise<ArrayBuffer> {
-    return io.transceive(data) { nfcF, packet -> FeliCaFraming.removeLength(nfcF.transceive(FeliCaFraming.addLength(packet))) }
+  override fun transceive(data: ArrayBuffer, timingId: String?): Promise<ArrayBuffer> {
+    return io.transceive(data, timingId) { nfcF, packet -> FeliCaFraming.removeLength(nfcF.transceive(FeliCaFraming.addLength(packet))) }
   }
 
-  override fun transceiveMany(commands: Array<ArrayBuffer>): Promise<Array<ArrayBuffer>> {
-    return io.transceiveMany(commands) { nfcF, packet -> FeliCaFraming.removeLength(nfcF.transceive(FeliCaFraming.addLength(packet))) }
+  override fun transceiveMany(commands: Array<ArrayBuffer>, timingId: String?): Promise<Array<ArrayBuffer>> {
+    return io.transceiveMany(commands, timingId) { nfcF, packet -> FeliCaFraming.removeLength(nfcF.transceive(FeliCaFraming.addLength(packet))) }
   }
 
   companion object : HybridNfcFSpec.Companion

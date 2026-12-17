@@ -48,31 +48,38 @@ final class TechnologyIo {
 
   /// Runs `block` on the I/O queue once the handle is connected, and settles `promise` with its result.
   @discardableResult
-  func run<R>(_ operation: String, _ promise: any Promise<R>, _ block: @escaping () throws -> R) -> any Promise<R> {
-    return submit(operation, promise) {
+  func run<R>(_ operation: String, _ promise: any Promise<R>, timingId: String? = nil, _ block: @escaping () throws -> R) -> any Promise<R> {
+    return submit(operation, promise, timingId: timingId) {
       try self.connection.requireConnected(self)
       return try block()
     }
   }
 
-  func transceive(_ data: ArrayBuffer, _ exchange: @escaping (Data) throws -> Data) -> any Promise<ArrayBuffer> {
+  func transceive(_ data: ArrayBuffer, timingId: String?, _ exchange: @escaping (Data) throws -> Data) -> any Promise<ArrayBuffer> {
     let frame = data.copiedData()
     let promise: any Promise<ArrayBuffer> = .pending()
-    return run("transceive", promise) {
+    return run("transceive", promise, timingId: timingId) {
       return ArrayBuffer.copying(try IoTimingRecorder.frame { try exchange(frame) })
     }
   }
 
-  func transceiveMany(_ commands: [ArrayBuffer], _ exchange: @escaping (Data) throws -> Data) -> any Promise<[ArrayBuffer]> {
-    let frames = commands.map { $0.copiedData() }
+  func transceiveMany(_ commands: [ArrayBuffer], timingId: String?, _ exchange: @escaping (Data) throws -> Data) -> any Promise<[ArrayBuffer]> {
+    let batch: FrameBatch
+    do {
+      batch = try FrameBatch(commands)
+    } catch {
+      return .rejected(with: error)
+    }
     let promise: any Promise<[ArrayBuffer]> = .pending()
-    return run("transceiveMany", promise) {
-      return try frames.map { frame in ArrayBuffer.copying(try IoTimingRecorder.frame { try exchange(frame) }) }
+    return run("transceiveMany", promise, timingId: timingId) {
+      try batch.exchange(requireConnected: { try self.connection.requireConnected(self) }) { frame in
+        try IoTimingRecorder.frame { try exchange(frame) }
+      }
     }
   }
 
-  private func submit<R>(_ operation: String, _ promise: any Promise<R>, _ block: @escaping () throws -> R) -> any Promise<R> {
-    let call = IoTimingRecorder.startCall()
+  private func submit<R>(_ operation: String, _ promise: any Promise<R>, timingId: String? = nil, _ block: @escaping () throws -> R) -> any Promise<R> {
+    let call = IoTimingRecorder.startCall(timingId)
     NfcIoQueue.io.async {
       do {
         let result = try IoTimingRecorder.measure(self.technology, operation, call) { () throws -> R in

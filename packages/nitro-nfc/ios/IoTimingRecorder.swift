@@ -21,12 +21,13 @@ enum IoTimingRecorder {
   /// When an operation was called.
   struct Call {
     let calledAt: UInt64
+    let timingId: String?
   }
 
   /// The `Call` to pass to `measure`, taken on the calling (JavaScript) thread, or `nil` when not
   /// recording.
-  static func startCall() -> Call? {
-    return isRecording ? Call(calledAt: now()) : nil
+  static func startCall(_ timingId: String? = nil) -> Call? {
+    return isRecording ? Call(calledAt: now(), timingId: timingId) : nil
   }
 
   /// Runs `block` on the I/O queue and reports its timing when a listener exists.
@@ -49,7 +50,8 @@ enum IoTimingRecorder {
         queuedMs: milliseconds(from: call.calledAt, to: startedAt),
         durationMs: milliseconds(from: startedAt, to: now()),
         frameDurationsMs: recordedFrames,
-        succeeded: succeeded
+        succeeded: succeeded,
+        timingId: call.timingId
       )
       for listener in listeners.snapshot {
         listener.callAndForget(timing)

@@ -26,4 +26,6 @@ export interface NfcIoTiming {
   frameDurationsMs: number[]
   /** Whether the operation succeeded. */
   succeeded: boolean
+  /** Optional caller-supplied correlation ID for transceive and transceiveMany. */
+  timingId?: string
 }

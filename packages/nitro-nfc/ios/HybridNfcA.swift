@@ -28,11 +28,11 @@ final class HybridNfcA: HybridNfcASpec {
 
   func setTimeout(timeoutMs: Double) throws -> any Promise<Void> { return io.setTimeout(timeoutMs) }
 
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> {
-    return io.transceive(data) { [tag] frame in try tag.sendMiFareCommandBlocking(frame) }
+  func transceive(data: ArrayBuffer, timingId: String?) throws -> any Promise<ArrayBuffer> {
+    return io.transceive(data, timingId: timingId) { [tag] frame in try tag.sendMiFareCommandBlocking(frame) }
   }
 
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> {
-    return io.transceiveMany(commands) { [tag] frame in try tag.sendMiFareCommandBlocking(frame) }
+  func transceiveMany(commands: [ArrayBuffer], timingId: String?) throws -> any Promise<[ArrayBuffer]> {
+    return io.transceiveMany(commands, timingId: timingId) { [tag] frame in try tag.sendMiFareCommandBlocking(frame) }
   }
 }

@@ -11,6 +11,6 @@ final class HybridNfcB: HybridNfcBSpec {
 
   func connect() throws -> any Promise<Void> { throw NfcError.androidOnly("NfcB.connect") }
   func close() throws -> any Promise<Void> { throw NfcError.androidOnly("NfcB.close") }
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> { throw NfcError.androidOnly("NfcB.transceive") }
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> { throw NfcError.androidOnly("NfcB.transceiveMany") }
+  func transceive(data: ArrayBuffer, timingId: String?) throws -> any Promise<ArrayBuffer> { throw NfcError.androidOnly("NfcB.transceive") }
+  func transceiveMany(commands: [ArrayBuffer], timingId: String?) throws -> any Promise<[ArrayBuffer]> { throw NfcError.androidOnly("NfcB.transceiveMany") }
 }

@@ -14,8 +14,8 @@ final class HybridMifareClassic: HybridMifareClassicSpec {
 
   func connect() throws -> any Promise<Void> { throw NfcError.androidOnly("MifareClassic.connect") }
   func close() throws -> any Promise<Void> { throw NfcError.androidOnly("MifareClassic.close") }
-  func transceive(data: ArrayBuffer) throws -> any Promise<ArrayBuffer> { throw NfcError.androidOnly("MifareClassic.transceive") }
-  func transceiveMany(commands: [ArrayBuffer]) throws -> any Promise<[ArrayBuffer]> { throw NfcError.androidOnly("MifareClassic.transceiveMany") }
+  func transceive(data: ArrayBuffer, timingId: String?) throws -> any Promise<ArrayBuffer> { throw NfcError.androidOnly("MifareClassic.transceive") }
+  func transceiveMany(commands: [ArrayBuffer], timingId: String?) throws -> any Promise<[ArrayBuffer]> { throw NfcError.androidOnly("MifareClassic.transceiveMany") }
   func getBlockCountInSector(sector: Double) throws -> Double { throw NfcError.androidOnly("MifareClassic.getBlockCountInSector") }
   func sectorToBlock(sector: Double) throws -> Double { throw NfcError.androidOnly("MifareClassic.sectorToBlock") }
   func blockToSector(block: Double) throws -> Double { throw NfcError.androidOnly("MifareClassic.blockToSector") }
