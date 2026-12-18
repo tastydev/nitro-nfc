@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.6.1](https://github.com/tastydev/nitro-nfc/compare/v0.6.0...v0.6.1) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **io:** transceiveMany rejects more than 256 frames or 1 MiB of command data. Split larger requests into batches that satisfy both limits.
+
+### Bug Fixes
+
+* **android:** reapply timeouts without closing existing connections ([3c3b2b7](https://github.com/tastydev/nitro-nfc/commit/3c3b2b739c45a8ea60489ee8718fba70182c6c3c))
+* **apdu:** retry the current GET RESPONSE on length corrections ([021339a](https://github.com/tastydev/nitro-nfc/commit/021339a0aefcacf47a2c77c98ecedddb767c4626))
+* **apdu:** stop retries and GET RESPONSE after session cancellation ([5cee26c](https://github.com/tastydev/nitro-nfc/commit/5cee26c9612d1341d5e3014b91677ef2de9f6804))
+* **example:** bind permanent lock confirmation to the discovered tag ([88f4ca6](https://github.com/tastydev/nitro-nfc/commit/88f4ca6cc7ec2aba8d1d5a2ec13ace5dcc3c90b9))
+* **example:** separate measured batching savings from estimated bridge overhead ([ae2f94d](https://github.com/tastydev/nitro-nfc/commit/ae2f94dc6d58044ebc118e3ee069a94071992bd7))
+* **io:** bound cancellable batches, roll back timeout failures and correlate timings ([9beb934](https://github.com/tastydev/nitro-nfc/commit/9beb934cff0e0742d55597b649222e6df36be811))
+* **reader:** filter native discoveries and share pending reader starts ([3dcd264](https://github.com/tastydev/nitro-nfc/commit/3dcd2642d9faf31a38a84d213881b17c8683fad2))
+* **reader:** preserve inherited session options when filtering tags ([c65729e](https://github.com/tastydev/nitro-nfc/commit/c65729e79012553af5d9ce530ac0c46ec483bca2))
+
+### Performance Improvements
+
+* shrink the npm package from 1.31 MB to 0.35 MB unpacked (175 KB to 92 KB download) by leaving out the generated Nitro bindings ([ac88dc6](https://github.com/tastydev/nitro-nfc/commit/ac88dc63f808b317a08e3626f2182b5d79f387a2))
+
+### Documentation
+
+* **io:** flag the transceiveMany batch limits ([b061eae](https://github.com/tastydev/nitro-nfc/commit/b061eae1b57ea53a059be27f3ba9a0bef8628415))
+
 ## [0.6.0](https://github.com/tastydev/nitro-nfc/compare/v0.1.0-beta.0...v0.6.0) (2026-12-11)
 
 ### ⚠ BREAKING CHANGES
