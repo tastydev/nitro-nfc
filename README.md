@@ -194,7 +194,7 @@ The one-shot technology filter runs during native discovery. A session can also 
   - Capability checks: `isSupported`, `isMifareClassicSupported`, `isEnabled()`.
   - System: `openSettings()`, `addOnAdapterStateChangedListener`, `getAntennaInfo()` (Android 14+).
   - Sessions: `createReaderSession(options)`.
-  - Launch and background tags: `getLaunchMessage()`, `getLaunchTag()` (Android only), `clearLaunch()`, `addOnBackgroundNdefListener`. Treat their messages like a deep link: they report what a tag held, not that a genuine tag was there. Anyone can write a tag with your URI, and an Android activity without the `DISPATCH_NFC_MESSAGE` guard can receive a forged NFC intent from another app. Don't authorize an action from them alone.
+  - Launch and background tags: `getLaunchMessage()`, `getLaunchTag()` (Android only), `clearLaunch()`, `addOnBackgroundNdefListener`. When Android reopens the app from Recents and replays its old launch intent, that tag is not reported again. Android 8 and 9 can still report it if the system had stopped the app in the background. Treat their messages like a deep link: they report what a tag held, not that a genuine tag was there. Anyone can write a tag with your URI, and an Android activity without the `DISPATCH_NFC_MESSAGE` guard can receive a forged NFC intent from another app. Don't authorize an action from them alone.
 - **`NfcReaderSession`**
   - `start()`, `stop(errorMessage?)`, `isActive`.
   - iOS controls: `restartPolling()`, `setAlertMessage()`.

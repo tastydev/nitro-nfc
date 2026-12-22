@@ -1,5 +1,7 @@
 package androidx.fragment.app
 
-class FragmentActivity : android.app.Activity(), androidx.lifecycle.LifecycleOwner {
+import android.content.Intent
+
+open class FragmentActivity(intent: Intent = Intent()) : android.app.Activity(intent), androidx.lifecycle.LifecycleOwner {
   val lifecycle = androidx.lifecycle.Lifecycle()
 }
