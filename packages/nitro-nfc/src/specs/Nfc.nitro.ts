@@ -55,6 +55,9 @@ export declare class Nfc extends HybridObject {
    * Returns the NDEF message of the tag that launched the app, if any. On iOS this comes from
    * background tag reading through a universal link.
    *
+   * A launch that Android replays, for example when the app is reopened from Recents, is not reported
+   * again. Android 8 and 9 can still report it if the system had stopped the app in the background.
+   *
    * Treat it like a deep link: it reports what a tag held, not that a genuine tag was there.
    * Anyone can write a tag with the app's URI, and on Android an activity that is not guarded by
    * `android.permission.DISPATCH_NFC_MESSAGE` can receive a forged NFC intent from another app.

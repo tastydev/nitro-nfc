@@ -2,7 +2,11 @@ package com.margelo.nitro.nitronfc
 
 import android.content.Intent
 import android.nfc.tech.TagTechnology
+import android.os.Build
+import android.os.Bundle
+import androidx.lifecycle.ViewModelStore
 import com.margelo.nitro.core.*
+import com.margelo.nitroui.runtime.NitroActivity
 
 private class Radio : TagTechnology {
   var connected = false
@@ -80,6 +84,8 @@ fun main() {
   BackgroundNdefDispatcher.close()
   check(wrappers.first().releases == 1 && !wrappers.first().active())
 
+  checkLaunchIntents()
+
   var active = true
   var fail = true
   val radio = Radio()
@@ -111,4 +117,43 @@ fun main() {
   check(batch(257, 0).isFailure && batch(2, 524289).isFailure && calls == 0)
   check(batch(256, 4096).isFailure && calls == 1)
   println("Kotlin NFC regressions passed")
+}
+
+/** Only the intent that really launched the app may reach `Nfc.getLaunchMessage()`, not one Android replays. */
+private fun checkLaunchIntents() {
+  fun launch(intent: Intent, savedState: Bundle? = null, viewModels: ViewModelStore = ViewModelStore()): NitroActivity {
+    val activity = NitroActivity(intent, viewModels)
+    activity.performCreate(NitroNfcActivityInitializer, savedState)
+    return activity
+  }
+  fun hasLaunchTag() = BackgroundNdefDispatcher.getLaunchMessage() != null && BackgroundNdefDispatcher.getLaunchTag() != null
+  fun hasNoLaunchTag() = BackgroundNdefDispatcher.getLaunchMessage() == null && BackgroundNdefDispatcher.getLaunchTag() == null
+  val fromHistory = Intent(flags = Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+
+  val launched = launch(Intent())
+  check(hasLaunchTag()) { "A tag that launches the app must be reported" }
+
+  // A configuration change recreates the Activity with saved state but keeps the ViewModel.
+  launch(launched.intent, Bundle(), launched.viewModels)
+  check(hasLaunchTag()) { "A configuration change must keep an unread launch tag" }
+  BackgroundNdefDispatcher.clearLaunch()
+  launch(launched.intent, Bundle(), launched.viewModels)
+  check(hasNoLaunchTag()) { "A configuration change must not report the launch tag again" }
+
+  launch(launched.intent, Bundle())
+  check(hasNoLaunchTag()) { "An Activity restored after process death must not report its old tag" }
+  launch(fromHistory)
+  check(hasNoLaunchTag()) { "A launch from Recents must not report the task's old tag" }
+
+  launch(Intent())
+  check(hasLaunchTag())
+  launch(Intent(hasTag = false))
+  check(hasNoLaunchTag()) { "An ordinary launch must not report the tag of an earlier Activity" }
+
+  Build.VERSION.SDK_INT = 28
+  launch(Intent())
+  check(hasLaunchTag()) { "Android 9 must still report a tag that launches the app" }
+  launch(fromHistory)
+  check(hasNoLaunchTag()) { "Android 9 must still ignore a launch from Recents" }
+  Build.VERSION.SDK_INT = 36
 }

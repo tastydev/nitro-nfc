@@ -25,7 +25,9 @@ class ListenerSet<T> {
 }
 class NdefMessage { fun toNitro() = this }
 class PlatformNdefEvent(val message: NdefMessage?, val tag: Tag) {
-  companion object { fun fromIntent(intent: Intent?): PlatformNdefEvent? = PlatformNdefEvent(NdefMessage(), Tag()) }
+  companion object {
+    fun fromIntent(intent: Intent?) = if (intent?.hasTag == true) PlatformNdefEvent(NdefMessage(), Tag()) else null
+  }
 }
 interface HybridNfcTagSpec
 class HybridNfcTag(val tag: Tag, val active: () -> Boolean) : HybridNfcTagSpec {

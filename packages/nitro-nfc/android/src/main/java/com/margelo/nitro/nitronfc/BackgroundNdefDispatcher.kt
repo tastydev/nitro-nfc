@@ -25,10 +25,13 @@ internal object BackgroundNdefDispatcher : AutoCloseable {
   @Volatile
   private var runtimeEpoch = 0L
 
-  /** Called before JavaScript starts, so it only keeps the Android objects. */
+  /**
+   * Takes the launch intent of a new Activity, or `null` when Android replayed an old one. Any other
+   * intent than a tag's also replaces the launch event, which belonged to an earlier Activity.
+   * Called before JavaScript starts, so it only keeps the Android objects.
+   */
   fun handleLaunchIntent(intent: Intent?) {
-    val event = PlatformNdefEvent.fromIntent(intent) ?: return
-    launchEvent = event
+    launchEvent = PlatformNdefEvent.fromIntent(intent)
     launchTag = null
   }
 
