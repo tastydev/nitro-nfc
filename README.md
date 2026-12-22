@@ -28,6 +28,7 @@ NFC tag and card reading for [NitroUI](https://nitro-ui.com), written from scrat
 
 | nitro-nfc | NitroUI | nitro-core |
 |---|---|---|
+| 0.7.x | 0.7.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 | 0.6.x | 0.6.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 | 0.1.0-beta.0 | 0.4.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 
@@ -39,7 +40,7 @@ The Android implementation uses SDK internals that can change between NitroUI mi
 bun add nitro-nfc
 ```
 
-Add it to your app's own `dependencies`. NitroUI links the native modules that the app declares directly, not transitive ones. Then run `bun install`. The app's `postinstall` (`nitro-ui prepare`) generates the bindings and links the module. Rebuild the app afterwards: `bun run android`, or a build from Xcode for iOS.
+Add it to your app's own `dependencies`. NitroUI links the native modules that the app declares, and those that another native module lists in its own `dependencies`. It doesn't find one that only a JavaScript package depends on. Then run `bun install`. The app's `postinstall` (`nitro-ui prepare`) generates the bindings and links the module. Rebuild the app afterwards: `bun run android`, or a build from Xcode for iOS.
 
 ### Android
 
@@ -131,15 +132,22 @@ final class SceneDelegate: NitroUISceneDelegate {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
   }
 
-  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+  override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
     NfcUserActivity.handle(userActivity)
+    super.scene(scene, continue: userActivity)
   }
 }
 ```
 
 `Nfc.getLaunchMessage()` and `Nfc.addOnBackgroundNdefListener` then receive the tag's NDEF message. iOS doesn't deliver the tag itself.
 
+**Upgrading from nitro-nfc 0.6.x:** add `override` and the `super` call to `scene(_:continue:)` in your `SceneDelegate`, as above. NitroUI 0.7 implements this method itself, so without `override` the app no longer compiles.
+
 The [example app's iOS project](https://github.com/tastydev/nitro-nfc/tree/master/example/ios/NitroUI) shows the full setup.
+
+### Tags and NitroUI's deep links
+
+NitroUI 0.7 treats the URI of a tag that launches or reaches the app outside a reader session as a deep link. On both platforms it also arrives in `scene.initialURLs` or `scene.addOnOpenURLListener` of [`useWindowScene()`](https://nitro-ui.com/docs/linking), next to `Nfc.getLaunchMessage()` or `Nfc.addOnBackgroundNdefListener`. If your app uses both, act on such a tag in only one of them. A scene URL doesn't show whether it came from a tag, and is as untrusted as any other link.
 
 ## Quick start
 
@@ -302,10 +310,16 @@ Every error message starts with `[nitro-nfc:<code>]`. `getNfcErrorCode(error)` r
 
 ```sh
 bun install
-bun example android
+bun example start
 ```
 
-For iOS, copy `example/ios/Signing.local.xcconfig.example` to `Signing.local.xcconfig` and set your signing team and a bundle identifier there. NFC Tag Reading needs a paid Apple Developer team. Run `bun example start` to serve the JavaScript, then open `example/ios/NitroUI.xcodeproj` in Xcode and run on an iPhone. `bun example ios` builds for the Simulator, which has no NFC.
+Then build and open the app from a second terminal. `--list-devices` asks which connected device to use:
+
+```sh
+bun example android --list-devices
+```
+
+For iOS, copy `example/ios/Signing.local.xcconfig.example` to `Signing.local.xcconfig` and set your signing team and a bundle identifier there. NFC Tag Reading needs a paid Apple Developer team. Connect an iPhone and run `bun example ios --list-devices`, or open `example/ios/NitroUI.xcodeproj` in Xcode and run it from there. The list also offers booted Simulators, which have no NFC.
 
 ## Contributing
 
