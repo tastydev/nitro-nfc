@@ -1,0 +1,50 @@
+name: Build example app (iOS)
+
+# Compiles the example app, and with it the module's Swift code against the real NitroUI SDK. The Swift
+# regression tests in ci.yml only compile a few files against stand-ins, so they miss breaking SDK changes.
+# The macOS build is slow, so it runs only when something it compiles changes. Don't make it a required
+# check: a pull request that doesn't touch these paths would then wait for it forever.
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/build-example-ios.yml
+      - package.json
+      - bun.lock
+      - bunfig.toml
+      - packages/nitro-nfc/**
+      - "!packages/nitro-nfc/android/**"
+      - example/**
+      - "!example/android/**"
+  push:
+    branches: [master]
+    paths: *paths
+
+concurrency:
+  group: build-example-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Debug app for the Simulator
+    # Package.swift needs the Swift 6.4 tools, which come with Xcode 27.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      # Actions are pinned to full commit SHAs; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # A Simulator build needs no signing team.
+      - name: Build the example app
+        run: bun run nitro-ui ios --root example --build-only
