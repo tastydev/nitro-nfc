@@ -13,8 +13,9 @@ final class SceneDelegate: NitroUISceneDelegate {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
   }
 
-  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+  override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
     // A tag with the app's universal link, read while the app was running.
     NfcUserActivity.handle(userActivity)
+    super.scene(scene, continue: userActivity)
   }
 }

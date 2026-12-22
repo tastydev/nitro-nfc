@@ -16,11 +16,15 @@ public import Foundation
 ///     super.scene(scene, willConnectTo: session, options: connectionOptions)
 ///   }
 ///
-///   func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+///   override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 ///     NfcUserActivity.handle(userActivity)
+///     super.scene(scene, continue: userActivity)
 ///   }
 /// }
 /// ```
+///
+/// `super` hands the same activities to NitroUI, so a tag's universal link also reaches
+/// `scene.initialURLs` and `scene.addOnOpenURLListener` of the window scene.
 public enum NfcUserActivity {
   /// Takes the user activities that launched the app, from `scene(_:willConnectTo:options:)`. The
   /// NDEF message among them becomes `Nfc.getLaunchMessage()`.

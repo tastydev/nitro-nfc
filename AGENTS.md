@@ -8,7 +8,7 @@ This repository publishes the `nitro-nfc` NitroUI module to npm. It is a Bun wor
 
 Run NitroUI CLI commands from the repository root with `--root example`, or from inside `example/`.
 
-Before working on the app, run `bun run nitro-ui upgrade --json --root example` to check whether an SDK upgrade needs native project changes. When migrations are pending, read the skill and guides returned by that command. Apply them within the user's requested scope, or report the pending work. Do not mark migrations complete until their native changes have been validated. An SDK upgrade also means updating the root `catalog` and the peer ranges in `packages/nitro-nfc/package.json`, and checking the SDK-internal `RuntimeResources` use described in CONTRIBUTING.md.
+Before working on the app, run `bun run nitro-ui upgrade --json --root example` to check whether an SDK upgrade needs native project changes. When migrations are pending, read the skill and guides returned by that command. Apply them within the user's requested scope, or report the pending work. Do not mark migrations complete until their native changes have been validated. An SDK upgrade also means updating the root `catalog` and the peer ranges in `packages/nitro-nfc/package.json`, checking the SDK-internal `RuntimeResources` use, and comparing the iOS app and scene delegates with the previous SDK version, all described in CONTRIBUTING.md. The upgrade command doesn't report breaking delegate changes.
 
 Use the [nitro-ui skill](.agents/skills/nitro-ui/SKILL.md) to find and read the SDK guides and package documentation relevant to the task. Where a skill says "the app root", use `example/`.
 

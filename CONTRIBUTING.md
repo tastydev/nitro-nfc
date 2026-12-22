@@ -58,8 +58,8 @@ Run these from the repository root:
 
 | Command                                     | What it does                                                                                                                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bun example android`                       | Build, install and launch the example on a connected Android device                                                                                                            |
-| `bun example ios`                           | Build and launch the example on an iOS Simulator (macOS only). The Simulator has no NFC; run on an iPhone from Xcode                                                           |
+| `bun example android --list-devices`        | Build, install and launch the example on a connected Android device                                                                                                            |
+| `bun example ios --list-devices`            | Build and launch the example on a connected iPhone or a booted Simulator (macOS only). The Simulator has no NFC                                                                |
 | `bun example start`                         | Start the dev server                                                                                                                                                           |
 | `bun specs`                                 | Regenerate the Nitro bindings after changing `src/specs/*.nitro.ts`                                                                                                            |
 | `bun run typecheck`                         | Regenerate the specs, then typecheck the package and the example                                                                                                               |
@@ -70,7 +70,7 @@ Run these from the repository root:
 
 Notes:
 
-- **Building Android from the dev server.** The Android build shortcut of `bun example start` looks for `example/node_modules/.bin/nitro-ui`, which the hoisted layout doesn't create. Build with `bun example android` in a second terminal instead.
+- **Building Android from the dev server.** The Android build shortcut of `bun example start` looks for `example/node_modules/.bin/nitro-ui`, which the hoisted layout doesn't create. Build with `bun example android --list-devices` in a second terminal instead.
 - **Don't run `nitro-ui module` in `example/`.** It scaffolds app-local modules under `example/Modules`. The library code belongs in `packages/nitro-nfc`.
 - **Native code changes need a rebuild of the example.** Restarting the dev server isn't enough.
 
@@ -86,18 +86,19 @@ Notes:
 
 A reload, or a finished Activity, closes the JavaScript runtime without running React cleanups. The Kotlin singletons would otherwise keep that runtime's listeners and its reader session, so the next runtime could not start a session. `ListenerSet`, `ReaderModeController` and `BackgroundNdefDispatcher` register with `RuntimeResources`, which closes them with the runtime: listeners are dropped, and session, launch and background tags release their connections and reject further I/O. `ignoreUntilRemoved` and the I/O timing events check its `generation`, so they never reach a runtime that did not ask for them.
 
-`RuntimeResources` is `internal` in the NitroUI SDK, not a public API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.6.1 has no public equivalent. This is why each nitro-nfc minor version supports one NitroUI minor line, the one with the same number: nitro-nfc 0.6.x requires NitroUI 0.6.x. That line is the `nitro-ui-renderer` peer range in `packages/nitro-nfc/package.json`.
+`RuntimeResources` is `internal` in the NitroUI SDK, not a public API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.7.0 has no public equivalent. This is why each nitro-nfc minor version supports one NitroUI minor line, the one with the same number: nitro-nfc 0.7.x requires NitroUI 0.7.x. That line is the `nitro-ui-renderer` peer range in `packages/nitro-nfc/package.json`.
 
 When upgrading the SDK:
 
 1. Check that `RuntimeResources` still exists and still closes on reload.
 2. Update the `catalog` and the peer ranges together.
 3. Switch to a public runtime-lifecycle hook if NitroUI has added one.
-4. Release the upgrade as the matching minor version, such as `bun release 0.7.0` for NitroUI 0.7, and add it to the Requirements table in the README.
+4. Compare `NitroUIAppDelegate` and `NitroUISceneDelegate` in `nitro-ui-runtime`, and the starter's delegates in `nitro-ui-cli/ios`, with the previous version. `nitro-ui upgrade` reports only native project migrations. It didn't flag that NitroUI 0.7 implements `scene(_:continue:)`, which broke every `SceneDelegate` written from our README. When such a change reaches consumer apps, update the snippets in the README and in `NfcUserActivity.swift`, and describe the fix in a `BREAKING CHANGE:` footer.
+5. Release the upgrade as the matching minor version, such as `bun release 0.7.0` for NitroUI 0.7, and add it to the Requirements table in the README.
 
 ## Runtime lifetime on iOS
 
-iOS has no counterpart of `RuntimeResources`. A reload replaces the JavaScript runtime and releases its HybridObjects, so the iOS code relies on object lifetime instead:
+iOS has no counterpart of `RuntimeResources`. Since NitroUI 0.7, a reload unmounts the React roots before it replaces the JavaScript runtime, so effect cleanups run and the hooks stop their sessions and remove their listeners. Code outside React gets no such call. For that, the iOS code relies on object lifetime, because the reload also releases the runtime's HybridObjects:
 
 - **Reader session.** The active session is held only weakly. Its `deinit` invalidates the CoreNFC session, which closes the sheet and frees the system reader for the next runtime.
 - **Static listener sets.** The background NDEF and I/O timing listeners of a destroyed runtime stay registered until their subscriptions are removed. nitro-core drops calls into a destroyed runtime and logs them.
