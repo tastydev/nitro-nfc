@@ -135,6 +135,15 @@ The Simulator compiles the code but can't read tags. Check these on an iPhone af
 - Several tags at once, `restartPolling`, cancelling the sheet, and the 60 second timeout: each reports the right invalidation reason.
 - `Nfc.addOnIoTimingListener` events.
 
+## App builds in CI
+
+Two workflows build the example app whenever the module, the example or the dependencies change. They are the only checks that compile all of our native code against the real NitroUI SDK, so they catch breaking SDK changes that the regression tests miss:
+
+- [`build-example-android.yml`](.github/workflows/build-example-android.yml) builds the Release app for `arm64-v8a`, including R8 and lint.
+- [`build-example-ios.yml`](.github/workflows/build-example-ios.yml) builds the Debug app for the Simulator on a macOS runner.
+
+Neither can test NFC, so check the changes on real devices as well. Don't make them required checks, because they don't run on every pull request.
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `perf:`, `docs:`, `chore:` …). The changelog and the version bump are generated from them.

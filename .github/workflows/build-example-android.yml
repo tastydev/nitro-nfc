@@ -1,0 +1,58 @@
+name: Build example app (Android)
+
+# Compiles the example app, and with it the module's Kotlin and C++ code against the real NitroUI SDK,
+# including its internal RuntimeResources. The Kotlin regression tests in ci.yml compile against
+# stand-ins, so they miss breaking SDK changes. The native build is slow, so it runs only when
+# something it compiles changes. Don't make it a required check: a pull request that doesn't touch
+# these paths would then wait for it forever.
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/build-example-android.yml
+      - package.json
+      - bun.lock
+      - bunfig.toml
+      - packages/nitro-nfc/**
+      - "!packages/nitro-nfc/ios/**"
+      - example/**
+      - "!example/ios/**"
+  push:
+    branches: [master]
+    paths: *paths
+
+concurrency:
+  group: build-example-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Release app for arm64-v8a
+    # Pinned rather than ubuntu-latest, because the build uses the image's Java 17.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      # Actions are pinned to full commit SHAs; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      # The versions that example/android/app and nitro-ui-runtime/android declare in build.gradle.kts.
+      - name: Install the Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # Release also runs R8 and lint, which could strip or reject what the SDK loads by name. The debug
+      # key in the repository signs it. One ABI is enough, because no code depends on the architecture.
+      - name: Build the example app
+        run: bun run nitro-ui android --root example --build-only --release --abi arm64-v8a
