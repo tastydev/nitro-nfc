@@ -45,6 +45,9 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # A Simulator build needs no signing team.
+      # A Simulator build needs no signing team. Without --device, the CLI builds for any Simulator, which
+      # compiles everything twice, for arm64 and x86_64. For one Simulator, Xcode builds only its architecture.
       - name: Build the example app
-        run: bun run nitro-ui ios --root example --build-only
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er 'first(.devices[][] | select(.name | startswith("iPhone")) | .udid)')
+          bun run nitro-ui ios --root example --build-only --device "$device"
