@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0](https://github.com/tastydev/nitro-nfc/compare/v0.6.1...v0.7.0) (2026-12-22)
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** iOS apps that forward background tags must update their SceneDelegate, because NitroUISceneDelegate now implements scene(_:continue:). Declare the method as `override func scene(_ scene: UIScene, continue userActivity: NSUserActivity)` and call `super.scene(scene, continue: userActivity)` after `NfcUserActivity.handle(userActivity)`. Without `override` the app does not compile.
+* **deps:** nitro-nfc requires NitroUI 0.7.x (nitro-ui-renderer >=0.7.0 <0.8.0).
+
+### Bug Fixes
+
+* **android:** ignore replayed launch intents ([2c53ec9](https://github.com/tastydev/nitro-nfc/commit/2c53ec9d91d9d6d0c96ea37113ffc158fdebc85a))
+
+### Miscellaneous Chores
+
+* **deps:** upgrade NitroUI to 0.7.0 ([d055151](https://github.com/tastydev/nitro-nfc/commit/d0551518491ee0aba8a76f08b79a947488669612))
+
 ## [0.6.1](https://github.com/tastydev/nitro-nfc/compare/v0.6.0...v0.6.1) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES
