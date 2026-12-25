@@ -31,7 +31,9 @@
     "typecheck": "bun specs && bun nfc typecheck && bun example typecheck && tsc --noEmit --project tests",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
+    "test": "bun test tests/",
     "check:package": "bun scripts/check-package.ts",
+    "quality": "bun run lint && bun run typecheck && bun run test && bun run check:package",
     "release": "release-it"
   },
   "release-it": {
@@ -48,7 +50,7 @@
       "releaseName": "v${version}"
     },
     "hooks": {
-      "before:init": "bun run lint && bun run typecheck && bun run check:package",
+      "before:init": "bun run quality",
       "after:bump": "bun install --ignore-scripts"
     },
     "plugins": {

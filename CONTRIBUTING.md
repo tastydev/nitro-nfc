@@ -62,7 +62,9 @@ Run these from the repository root:
 | `bun example ios --list-devices`            | Build and launch the example on a connected iPhone or a booted Simulator (macOS only). The Simulator has no NFC                                                                |
 | `bun example start`                         | Start the dev server                                                                                                                                                           |
 | `bun specs`                                 | Regenerate the Nitro bindings after changing `src/specs/*.nitro.ts`                                                                                                            |
+| `bun run quality`                           | Lint, typecheck, tests and package check in one go. Run it before finishing a change; `bun release` runs it too                                                                |
 | `bun run typecheck`                         | Regenerate the specs, then typecheck the package, the example and the TypeScript tests                                                                                         |
+| `bun run test`                              | Run the JavaScript and TypeScript tests in `tests/`, including the React hooks                                                                                                 |
 | `bun run lint`                              | Biome lint and format check (`bun run lint:fix` applies fixes)                                                                                                                 |
 | `bun run check:package`                     | Pack the package into `.release/` and check the tarball contents                                                                                                               |
 | `bash fuzz/run.sh [seconds]`                | Fuzz the shared C++ codecs with AddressSanitizer and UndefinedBehaviorSanitizer (default 60 s). Needs LLVM clang with libFuzzer, as on Linux; CI runs it on every pull request |
@@ -154,7 +156,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`
 Releases are cut locally with [release-it](https://github.com/release-it/release-it) and published to npm by GitHub Actions:
 
 1. On an up-to-date, clean `master`, run `bun release` (or `bun release minor`, `bun release --dry-run`). It does the following:
-   - Runs lint, typecheck and the package check.
+   - Runs `bun run quality`: lint, typecheck, tests and the package check.
    - Bumps the version in the root and `packages/nitro-nfc/package.json`, and refreshes `bun.lock`.
    - Updates `CHANGELOG.md`.
    - Commits `chore: release x.y.z`, tags `vx.y.z` and pushes.
@@ -180,7 +182,7 @@ To test a release without publishing, run the Release workflow manually (`workfl
 
 ## NFC regression tests
 
-Run `bun test tests/`, `bash tests/android/run.sh` and `bash tests/ios/run.sh` from the root. The host tests need a JDK, `kotlinc` and Swift 6. They compile the production exchange logic against local stand-ins for the radio and generated bindings. They do not require a device.
+Run `bun run test`, `bash tests/android/run.sh` and `bash tests/ios/run.sh` from the root. The host tests need a JDK, `kotlinc` and Swift 6. They compile the production exchange logic against local stand-ins for the radio and generated bindings. They do not require a device.
 
 The hooks run on real React. `tests/support/renderHook.ts` mounts a hook with [`test-renderer`](https://github.com/mdjastrzebski/test-renderer) and React's `act`, and `tests/support/fakeNfc.ts` stands in for the native `Nfc` root, typed against the specs. Write tests of the public API in TypeScript, so a changed API fails the typecheck too. Bun's `mock.module` applies to every test file of a run, so mock the `Nfc` spec only there, and don't mock `react`.
 
