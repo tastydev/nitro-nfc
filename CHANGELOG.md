@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.0](https://github.com/tastydev/nitro-nfc/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** nitro-nfc requires NitroUI 0.8.x (nitro-ui-renderer >=0.8.0 <0.9.0).
+
+### Miscellaneous Chores
+
+* **deps:** upgrade NitroUI to 0.8.0 ([490f2b5](https://github.com/tastydev/nitro-nfc/commit/490f2b5ac4ed3bfd75ea463175d681a34c1ddc5d))
+
 ## [0.7.0](https://github.com/tastydev/nitro-nfc/compare/v0.6.1...v0.7.0) (2026-12-22)
 
 ### ⚠ BREAKING CHANGES
