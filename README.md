@@ -28,6 +28,7 @@ NFC tag and card reading for [NitroUI](https://nitro-ui.com), written from scrat
 
 | nitro-nfc | NitroUI | nitro-core |
 |---|---|---|
+| 0.8.x | 0.8.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 | 0.7.x | 0.7.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 | 0.6.x | 0.6.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
 | 0.1.0-beta.0 | 0.4.x | 1.0.0 alpha (the version your NitroUI SDK pins) |
@@ -147,7 +148,7 @@ The [example app's iOS project](https://github.com/tastydev/nitro-nfc/tree/maste
 
 ### Tags and NitroUI's deep links
 
-NitroUI 0.7 treats the URI of a tag that launches or reaches the app outside a reader session as a deep link. On both platforms it also arrives in `scene.initialURLs` or `scene.addOnOpenURLListener` of [`useWindowScene()`](https://nitro-ui.com/docs/linking), next to `Nfc.getLaunchMessage()` or `Nfc.addOnBackgroundNdefListener`. If your app uses both, act on such a tag in only one of them. A scene URL doesn't show whether it came from a tag, and is as untrusted as any other link.
+Since 0.7, NitroUI treats the URI of a tag that launches or reaches the app outside a reader session as a deep link. On both platforms it also arrives in `scene.initialURLs` or `scene.addOnOpenURLListener` of [`useWindowScene()`](https://nitro-ui.com/docs/linking), next to `Nfc.getLaunchMessage()` or `Nfc.addOnBackgroundNdefListener`. If your app uses both, act on such a tag in only one of them. A scene URL doesn't show whether it came from a tag, and is as untrusted as any other link.
 
 ## Quick start
 

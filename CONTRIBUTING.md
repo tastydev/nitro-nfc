@@ -86,7 +86,7 @@ Notes:
 
 A reload, or a finished Activity, closes the JavaScript runtime without running React cleanups. The Kotlin singletons would otherwise keep that runtime's listeners and its reader session, so the next runtime could not start a session. `ListenerSet`, `ReaderModeController` and `BackgroundNdefDispatcher` register with `RuntimeResources`, which closes them with the runtime: listeners are dropped, and session, launch and background tags release their connections and reject further I/O. `ignoreUntilRemoved` and the I/O timing events check its `generation`, so they never reach a runtime that did not ask for them.
 
-`RuntimeResources` is `internal` in the NitroUI SDK, not a public API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.7.0 has no public equivalent. This is why each nitro-nfc minor version supports one NitroUI minor line, the one with the same number: nitro-nfc 0.7.x requires NitroUI 0.7.x. That line is the `nitro-ui-renderer` peer range in `packages/nitro-nfc/package.json`.
+`RuntimeResources` is `internal` in the NitroUI SDK, not a public API. It compiles because every module builds into the shared `:runtime` Gradle module, and NitroUI's own packages use it the same way. NitroUI 0.8.0 has no public equivalent. This is why each nitro-nfc minor version supports one NitroUI minor line, the one with the same number: nitro-nfc 0.8.x requires NitroUI 0.8.x. That line is the `nitro-ui-renderer` peer range in `packages/nitro-nfc/package.json`.
 
 When upgrading the SDK:
 
@@ -94,7 +94,8 @@ When upgrading the SDK:
 2. Update the `catalog` and the peer ranges together.
 3. Switch to a public runtime-lifecycle hook if NitroUI has added one.
 4. Compare `NitroUIAppDelegate` and `NitroUISceneDelegate` in `nitro-ui-runtime`, and the starter's delegates in `nitro-ui-cli/ios`, with the previous version. `nitro-ui upgrade` reports only native project migrations. It didn't flag that NitroUI 0.7 implements `scene(_:continue:)`, which broke every `SceneDelegate` written from our README. When such a change reaches consumer apps, update the snippets in the README and in `NfcUserActivity.swift`, and describe the fix in a `BREAKING CHANGE:` footer.
-5. Release the upgrade as the matching minor version, such as `bun release 0.7.0` for NitroUI 0.7, and add it to the Requirements table in the README.
+5. Compare `.agents/skills/` with `template/.agents/skills/` in the new `create-nitro-ui` package and take over what changed. `nitro-ui upgrade` doesn't report skill changes either.
+6. Release the upgrade as the matching minor version, such as `bun release 0.8.0` for NitroUI 0.8, and add it to the Requirements table in the README.
 
 ## Runtime lifetime on iOS
 
