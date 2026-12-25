@@ -62,7 +62,7 @@ Run these from the repository root:
 | `bun example ios --list-devices`            | Build and launch the example on a connected iPhone or a booted Simulator (macOS only). The Simulator has no NFC                                                                |
 | `bun example start`                         | Start the dev server                                                                                                                                                           |
 | `bun specs`                                 | Regenerate the Nitro bindings after changing `src/specs/*.nitro.ts`                                                                                                            |
-| `bun run typecheck`                         | Regenerate the specs, then typecheck the package and the example                                                                                                               |
+| `bun run typecheck`                         | Regenerate the specs, then typecheck the package, the example and the TypeScript tests                                                                                         |
 | `bun run lint`                              | Biome lint and format check (`bun run lint:fix` applies fixes)                                                                                                                 |
 | `bun run check:package`                     | Pack the package into `.release/` and check the tarball contents                                                                                                               |
 | `bash fuzz/run.sh [seconds]`                | Fuzz the shared C++ codecs with AddressSanitizer and UndefinedBehaviorSanitizer (default 60 s). Needs LLVM clang with libFuzzer, as on Linux; CI runs it on every pull request |
@@ -180,4 +180,8 @@ To test a release without publishing, run the Release workflow manually (`workfl
 
 ## NFC regression tests
 
-Run `bun test tests/`, `bash tests/android/run.sh` and `bash tests/ios/run.sh` from the root. The host tests need a JDK, `kotlinc` and Swift 6. They compile the production exchange logic against local stand-ins for the radio and generated bindings. They do not require a device. Check actual NFC discovery, cancellation and tag writes on physical devices before release.
+Run `bun test tests/`, `bash tests/android/run.sh` and `bash tests/ios/run.sh` from the root. The host tests need a JDK, `kotlinc` and Swift 6. They compile the production exchange logic against local stand-ins for the radio and generated bindings. They do not require a device.
+
+The hooks run on real React. `tests/support/renderHook.ts` mounts a hook with [`test-renderer`](https://github.com/mdjastrzebski/test-renderer) and React's `act`, and `tests/support/fakeNfc.ts` stands in for the native `Nfc` root, typed against the specs. Write tests of the public API in TypeScript, so a changed API fails the typecheck too. Bun's `mock.module` applies to every test file of a run, so mock the `Nfc` spec only there, and don't mock `react`.
+
+Check actual NFC discovery, cancellation and tag writes on physical devices before release.

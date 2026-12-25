@@ -1,48 +1,23 @@
 import { expect, mock, test } from 'bun:test'
+import { mockReaderSession, Nfc } from './support/fakeNfc'
 import { nfcErrorCodes } from '../packages/nitro-nfc/src/types/NfcErrorCode'
 import { getNfcErrorCode } from '../packages/nitro-nfc/src/utils/getNfcErrorCode'
 import { withTechnology } from '../packages/nitro-nfc/src/utils/withTechnology'
 
-const createReaderSession = mock()
 const addOnIoTimingListener = mock()
-const cleanups = []
-mock.module('../packages/nitro-nfc/src/specs/Nfc.nitro', () => ({ Nfc: { createReaderSession } }))
 mock.module('nitro-nfc', () => ({ Nfc: { addOnIoTimingListener }, withTechnology }))
 mock.module('../example/src/nfc/tagInfo', () => ({ spacedHex: () => '00' }))
-mock.module('react', () => ({
-  useEffect(effect) {
-    const cleanup = effect()
-    if (cleanup) cleanups.push(cleanup)
-  },
-  useCallback: (callback) => callback,
-  useState: (initial) => [initial, mock()],
-  useRef: (current) => ({ current }),
-}))
 const { withNfcTag } = await import('../packages/nitro-nfc/src/utils/withNfcTag')
-const { useNfcReaderSession } = await import('../packages/nitro-nfc/src/hooks/useNfcReaderSession')
 const { lockConfirmedTag } = await import('../example/src/nfc/lockConfirmation')
 const { runTransceiveBenchmark, formatBatchDelta } = await import('../example/src/nfc/runTransceiveBenchmark')
 
-function reader() {
-  const session = {
-    start: async () => {},
-    stop: mock(),
-    isActive: true,
-    addOnTagDiscoveredListener: mock(() => ({ remove: mock() })),
-    addOnInvalidatedListener: mock(() => ({ remove: mock() })),
-  }
-  createReaderSession.mockReturnValue(session)
-  return session
-}
-
 test('one shot asks native discovery to filter and ignores duplicate deliveries', async () => {
-  const session = reader()
+  const session = mockReaderSession()
   const operation = mock(async (tag) => tag)
   const result = withNfcTag({}, operation, { technology: 0 })
-  expect(createReaderSession).toHaveBeenLastCalledWith({ requiredTechnology: 0 })
-  const callback = session.addOnTagDiscoveredListener.mock.calls[0][0]
-  callback('first')
-  callback('second')
+  expect(Nfc.createReaderSession).toHaveBeenLastCalledWith({ requiredTechnology: 0 })
+  session.discover('first')
+  session.discover('second')
   expect(await result).toBe('first')
   expect(operation).toHaveBeenCalledTimes(1)
 })
@@ -72,12 +47,12 @@ test('one shot forwards inherited session getters with the original receiver and
       return 1
     }
   }
-  const session = reader()
+  const session = mockReaderSession()
   const options = new Options()
   const result = withNfcTag(options, async (tag) => tag, { technology: 0 })
-  session.addOnTagDiscoveredListener.mock.calls[0][0]('tag')
+  session.discover('tag')
   await result
-  expect(createReaderSession).toHaveBeenLastCalledWith({
+  expect(Nfc.createReaderSession).toHaveBeenLastCalledWith({
     technologies: [1, 2],
     skipNdefCheck: false,
     playPlatformSounds: true,
@@ -91,7 +66,7 @@ test('one shot forwards inherited session getters with the original receiver and
 
 test('the sheet only sees display-safe errors, caller receives original rejection', async () => {
   for (const failureMessage of [undefined, 'Try again']) {
-    const session = reader()
+    const session = mockReaderSession()
     const error = new Error('private diagnostic')
     const result = withNfcTag(
       {},
@@ -100,24 +75,9 @@ test('the sheet only sees display-safe errors, caller receives original rejectio
       },
       { failureMessage },
     )
-    session.addOnTagDiscoveredListener.mock.calls[0][0]({})
+    session.discover({})
     await expect(result).rejects.toBe(error)
     expect(session.stop).toHaveBeenCalledWith(failureMessage ?? 'NFC operation failed.')
-  }
-})
-
-test('queued callbacks after cleanup or invalidation do not reach the hook consumer', () => {
-  for (const invalidate of [false, true]) {
-    const session = reader()
-    const onTag = mock()
-    useNfcReaderSession({}, onTag, { enabled: true })
-    const callback = session.addOnTagDiscoveredListener.mock.calls[0][0]
-    callback(1)
-    if (invalidate) session.addOnInvalidatedListener.mock.calls[0][0](0, 'ended')
-    else cleanups.pop()?.()
-    callback(2)
-    expect(onTag).toHaveBeenCalledTimes(1)
-    if (invalidate) cleanups.pop()?.()
   }
 })
 

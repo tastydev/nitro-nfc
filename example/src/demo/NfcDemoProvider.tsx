@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import {
   getNfcErrorCode,
   Nfc,
+  NfcSessionInvalidationReason,
   useNfcAdapterState,
   useNfcReaderSession,
   withNfcTag,
@@ -113,14 +114,24 @@ export function useActivity(): Activity {
   return activity
 }
 
+function describeSessionEnd(reason: NfcSessionInvalidationReason | undefined): string {
+  switch (reason) {
+    case NfcSessionInvalidationReason.UserCanceled:
+      return 'Scanning cancelled'
+    case NfcSessionInvalidationReason.Timeout:
+      return 'Scanning timed out'
+    default:
+      return 'Reader closed'
+  }
+}
+
 function summarizeMessage(message: NdefMessage): string {
   return message.records.map(describeNdefRecord).join(' · ')
 }
 
 /** Owns the reader session, the last tag, the reader options and the activity feed that every tab shares. */
 export function NfcDemoProvider({ children }: { children: ReactNode }) {
-  const { isSupported, isEnabled, state } = useNfcAdapterState()
-  const adapter = useMemo(() => ({ isSupported, isEnabled, state }), [isSupported, isEnabled, state])
+  const adapter = useNfcAdapterState()
   const [settings, setSettings] = useState(defaultReaderSettings)
   const [isScanning, setIsScanning] = useState(false)
   const latestTag = useRef<NfcTag | undefined>(undefined)
@@ -227,7 +238,7 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
       log({
         kind: 'system',
         icon: 'scan',
-        title: 'Reader closed',
+        title: describeSessionEnd(session.invalidationReason),
         code,
         detail: errorMessage(session.error),
         api: 'NfcReaderSession.addOnInvalidatedListener(listener)',
@@ -235,7 +246,7 @@ export function NfcDemoProvider({ children }: { children: ReactNode }) {
     } else {
       log(errorEvent('Reader failed to start', session.error))
     }
-  }, [session.error, log])
+  }, [session.error, session.invalidationReason, log])
 
   useEffect(() => {
     const launchMessage = Nfc.getLaunchMessage()

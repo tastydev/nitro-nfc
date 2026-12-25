@@ -19,7 +19,7 @@ export interface WithNfcTagOptions {
 function waitForTag(session: NfcReaderSession, options: WithNfcTagOptions): Promise<NfcTag> {
   return new Promise<NfcTag>((resolve, reject) => {
     let settled = false
-    let timer: number | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
     const subscriptions = [
       session.addOnTagDiscoveredListener((tag) => {
         if (settled) return

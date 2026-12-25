@@ -166,7 +166,7 @@ useNfcReaderSession(defaultNfcReaderSessionOptions, async (tag) => {
 ```
 
 On iOS, a running session shows the system scanning sheet, which covers the app until the session stops:
-- Enable the hook from a user action, such as a scan button, rather than screen focus. When the user cancels the sheet or it times out, the hook reports `error`. Turn `enabled` off then, or a later change of the options opens a new sheet.
+- Enable the hook from a user action, such as a scan button, rather than screen focus. When the user cancels the sheet or it times out, the hook reports `error` and an `invalidationReason` that tells them apart. Turn `enabled` off then, or a later change of the options opens a new sheet.
 - iOS stops polling after each detection. Call the hook's `restartPolling()` to read the next tag in the same sheet, and `setAlertMessage()` to change the sheet's text.
 
 The example app's [`NfcDemoProvider.tsx`](https://github.com/tastydev/nitro-nfc/blob/master/example/src/demo/NfcDemoProvider.tsx) shows the full pattern:
@@ -254,7 +254,7 @@ The one-shot technology filter runs during native discovery. A session can also 
 - **`MifareClassicCodec`** (C++)
   - Value blocks.
   - Sector trailers. It refuses access conditions that lock a sector forever unless `allowPermanentLock` is set.
-- **Hooks and helpers:** `useNfcAdapterState`, `useNfcReaderSession` (which also returns `restartPolling` and `setAlertMessage`), `withNfcTag`, `withTechnology`, `getNfcErrorCode`, `defaultNfcReaderSessionOptions`.
+- **Hooks and helpers:** `useNfcAdapterState`, `useNfcReaderSession` (which also returns `invalidationReason`, `restartPolling` and `setAlertMessage`), `withNfcTag`, `withTechnology`, `getNfcErrorCode`, `defaultNfcReaderSessionOptions`.
 - **Hex, Base64 and text.** Use the runtime's built-ins: `Uint8Array.prototype.toHex()`, `Uint8Array.fromHex()`, `toBase64()`, `TextEncoder` and `TextDecoder`.
 
 ## Measuring transceive times
