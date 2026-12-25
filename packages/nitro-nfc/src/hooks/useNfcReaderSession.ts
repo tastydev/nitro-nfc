@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Nfc } from '../specs/Nfc.nitro'
 import type { NfcReaderSession } from '../specs/NfcReaderSession.nitro'
 import type { NfcTag } from '../specs/NfcTag.nitro'
 import type { NfcReaderSessionOptions } from '../types/NfcReaderSessionOptions'
+import type { NfcSessionInvalidationReason } from '../types/NfcSessionInvalidationReason'
 
 /**
  * Controls {@linkcode useNfcReaderSession}.
@@ -24,6 +25,13 @@ export interface NfcReaderSessionStatus {
   /** Why the session failed to start or ended, or `undefined`. */
   error: Error | undefined
   /**
+   * Why a running session ended on its own, such as the user dismissing the iOS sheet. Set together
+   * with `error` and kept until the next session starts. `undefined` when the session failed to start.
+   * Compare it with a {@linkcode NfcSessionInvalidationReason} or `undefined`: `UserCanceled` is `0`,
+   * so it is falsy.
+   */
+  invalidationReason: NfcSessionInvalidationReason | undefined
+  /**
    * Continues scanning for another tag. iOS stops polling after each detection, so call it once a
    * tag is handled to read the next one in the same sheet. Tags discovered earlier become invalid.
    * Does nothing on Android or while no session runs. See {@linkcode NfcReaderSession.restartPolling}.
@@ -34,6 +42,14 @@ export interface NfcReaderSessionStatus {
    * See {@linkcode NfcReaderSession.setAlertMessage}.
    */
   setAlertMessage: (message: string) => void
+}
+
+/** Kept in one state, so an error and its reason always change together. */
+interface SessionFailure {
+  error: Error
+  invalidationReason: NfcSessionInvalidationReason | undefined
+  /** The options of the session that failed, or `undefined` once the hook was disabled. */
+  sessionKey: string | undefined
 }
 
 function toError(error: unknown): Error {
@@ -50,33 +66,40 @@ export function useNfcReaderSession(
   config: UseNfcReaderSessionConfig,
 ): NfcReaderSessionStatus {
   const [isActive, setIsActive] = useState(false)
-  const [error, setError] = useState<Error | undefined>(undefined)
-  const onTagRef = useRef(onTag)
-  const optionsRef = useRef(options)
+  const [failure, setFailure] = useState<SessionFailure | undefined>(undefined)
   const sessionRef = useRef<NfcReaderSession | undefined>(undefined)
   const optionsKey = JSON.stringify(options)
 
-  useEffect(() => {
-    onTagRef.current = onTag
-    optionsRef.current = options
-  })
+  // Disabling keeps the failure, and the next session starts without it. Clearing it while rendering,
+  // not only in the effect below, keeps the app's own effects from seeing the old reason and turning
+  // the new session off.
+  const sessionKey = config.enabled ? optionsKey : undefined
+  if (failure !== undefined && failure.sessionKey !== sessionKey) {
+    setFailure(sessionKey === undefined ? { ...failure, sessionKey } : undefined)
+  }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: optionsKey recreates the session when the options' content changes; the effect reads them through optionsRef.
+  // Effect events read the latest props without recreating the session when their identity changes.
+  const createSession = useEffectEvent(() => Nfc.createReaderSession(options))
+  const handleTag = useEffectEvent(onTag)
+
+  // Depends on optionsKey, not options, so only a change in their content recreates the session.
   useEffect(() => {
     if (!config.enabled) return undefined
-    const session = Nfc.createReaderSession(optionsRef.current)
+    const session = createSession()
     sessionRef.current = session
     let isCurrent = true
     const tagSubscription = session.addOnTagDiscoveredListener((tag) => {
-      if (isCurrent && session.isActive) onTagRef.current(tag)
+      if (isCurrent && session.isActive) handleTag(tag)
     })
-    const invalidatedSubscription = session.addOnInvalidatedListener((_reason, message) => {
+    const invalidatedSubscription = session.addOnInvalidatedListener((invalidationReason, message) => {
       if (!isCurrent) return
       isCurrent = false
       setIsActive(false)
-      setError(new Error(`[nitro-nfc:session-invalidated] ${message}`))
+      const error = new Error(`[nitro-nfc:session-invalidated] ${message}`)
+      setFailure({ error, invalidationReason, sessionKey: optionsKey })
     })
-    setError(undefined)
+    // Also covers effects that run again without a render, such as when an Activity is shown.
+    setFailure(undefined)
     session.start().then(
       () => {
         if (isCurrent) setIsActive(true)
@@ -84,7 +107,7 @@ export function useNfcReaderSession(
       (startError: unknown) => {
         if (!isCurrent) return
         setIsActive(false)
-        setError(toError(startError))
+        setFailure({ error: toError(startError), invalidationReason: undefined, sessionKey: optionsKey })
       },
     )
     return () => {
@@ -104,5 +127,11 @@ export function useNfcReaderSession(
     sessionRef.current?.setAlertMessage(message)
   }, [])
 
-  return { isActive, error, restartPolling, setAlertMessage }
+  return {
+    isActive,
+    error: failure?.error,
+    invalidationReason: failure?.invalidationReason,
+    restartPolling,
+    setAlertMessage,
+  }
 }
