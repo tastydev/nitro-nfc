@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1](https://github.com/tastydev/nitro-nfc/compare/v0.8.0...v0.8.1) (2026-12-26)
+
+### Features
+
+* **hooks:** report why a reader session ended and share one adapter listener ([e30904d](https://github.com/tastydev/nitro-nfc/commit/e30904d2c76f8c4f98cefb24ea5dc31c89da4094))
+
 ## [0.8.0](https://github.com/tastydev/nitro-nfc/compare/v0.7.0...v0.8.0) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
